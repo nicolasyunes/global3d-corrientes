@@ -1348,6 +1348,135 @@ export type Database = {
         }
         Relationships: []
       }
+      cash_movements: {
+        Row: {
+          id: string
+          at: string
+          kind: 'expense' | 'withdrawal' | 'refund'
+          amount: number
+          reason: string
+          order_id: string | null
+          sale_id: string | null
+          operator_id: string | null
+          voided_at: string | null
+          voided_by: string | null
+          void_reason: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          at?: string
+          kind: 'expense' | 'withdrawal' | 'refund'
+          amount: number
+          reason: string
+          order_id?: string | null
+          sale_id?: string | null
+          operator_id?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          at?: string
+          kind?: 'expense' | 'withdrawal' | 'refund'
+          amount?: number
+          reason?: string
+          order_id?: string | null
+          sale_id?: string | null
+          operator_id?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'cash_movements_order_id_fkey'
+            columns: ['order_id']
+            isOneToOne: false
+            referencedRelation: 'orders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'cash_movements_sale_id_fkey'
+            columns: ['sale_id']
+            isOneToOne: false
+            referencedRelation: 'sales'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'cash_movements_operator_id_fkey'
+            columns: ['operator_id']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'cash_movements_voided_by_fkey'
+            columns: ['voided_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      cash_counts: {
+        Row: {
+          id: string
+          at: string
+          counted: number
+          expected: number
+          difference: number
+          note: string | null
+          operator_id: string | null
+          voided_at: string | null
+          voided_by: string | null
+          void_reason: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          at?: string
+          counted: number
+          expected: number
+          note?: string | null
+          operator_id?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          at?: string
+          counted?: number
+          expected?: number
+          note?: string | null
+          operator_id?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'cash_counts_operator_id_fkey'
+            columns: ['operator_id']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'cash_counts_voided_by_fkey'
+            columns: ['voided_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       sales: {
         Row: {
           id: string
@@ -1892,6 +2021,67 @@ export type Database = {
       register_task_failure: {
         Args: { p_task: string; p_operator: string | null }
         Returns: undefined
+      }
+      cash_entries: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          at: string
+          source: string
+          ref_id: string
+          order_id: string | null
+          label: string
+          method: string | null
+          amount: number
+          operator_id: string | null
+        }[]
+      }
+      cash_expected: {
+        Args: { p_at?: string | null }
+        Returns: {
+          expected: number
+          base: number
+          since: string | null
+          cash_in: number
+          cash_out: number
+        }[]
+      }
+      cash_counts_between: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          id: string
+          at: string
+          counted: number
+          expected: number
+          difference: number
+          note: string | null
+          operator_id: string | null
+          voided_at: string | null
+          void_reason: string | null
+          expected_now: number
+        }[]
+      }
+      register_cash_movement: {
+        Args: {
+          p_kind: string
+          p_amount: number
+          p_reason: string
+          p_operator: string
+          p_order?: string
+          p_sale?: string
+        }
+        Returns: Database['public']['Tables']['cash_movements']['Row']
+      }
+      void_cash_movement: {
+        Args: { p_id: string; p_operator: string; p_reason: string }
+        Returns: Database['public']['Tables']['cash_movements']['Row']
+      }
+      register_cash_count: {
+        Args: { p_counted: number; p_operator: string; p_note?: string }
+        Returns: Database['public']['Tables']['cash_counts']['Row']
+      }
+      void_cash_count: {
+        Args: { p_id: string; p_operator: string; p_reason: string }
+        Returns: Database['public']['Tables']['cash_counts']['Row']
       }
     }
     Enums: {
