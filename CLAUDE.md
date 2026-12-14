@@ -65,6 +65,13 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Admin: `src/features/shipping/` = pantalla **Cotizar envío** (`/admin/envios`), con cajas o medidas a mano y copiar para WhatsApp. Las cajas y el CP de origen los edita el admin desde ahí. La caja de cada producto se elige en su ficha ("Tienda online").
 - PAQ.AR es otra API (alta de envíos, rótulos, seguimiento, con `agreement` + API-Key). Todavía no se usa.
 
+## Caja (Ventas → pestaña Caja)
+
+- `/admin/ventas?tab=caja`; código en `src/features/cash/`. Spec: `docs/superpowers/specs/2026-11-19-caja-design.md`.
+- Ingresos: función `cash_entries(from, to)` = cobros de pedidos (`transactions` `3d_service`), ventas sin pedido (`sales.order_id is null`, incluye Mercado Libre) y `filament_sales`, sin anulados. La entrega de un pedido nunca es ingreso. Números (Resumen y Caja y filamento) usa la misma función.
+- Una sola caja de efectivo, continua: `cash_expected()` = último corte contado + efectivo que entró − salidas. Sin cortes suma todo el efectivo histórico: el primer corte hace de fondo inicial. Cortes en `cash_counts` (guardan la foto de lo esperado) y salidas en `cash_movements` (gasto, retiro, devolución). Solo se escriben con `register_cash_*`; anular (`void_cash_*`) es solo admin, con motivo.
+- Migración `20261214135401_cash_register.sql`; chequeos con rollback en `supabase/checks/cash_checks.sql`.
+
 ## Imagen a SVG (`src/features/tools/vectorize.ts`)
 
 - Usa `vtracer-wasm` (MIT): posteriza, luego `to_svg` en modo polygon (jerarquía cutout, `colorPrecision` 0). El modo spline de esta build está roto; `colorPrecision` 8 falla la librería.
