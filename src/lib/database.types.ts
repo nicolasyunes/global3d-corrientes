@@ -1428,7 +1428,7 @@ export type Database = {
           at: string
           counted: number
           expected: number
-          difference: number
+          difference: number | null
           note: string | null
           operator_id: string | null
           voided_at: string | null

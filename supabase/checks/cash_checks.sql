@@ -1,6 +1,6 @@
 -- Verificación de la caja: migración + chequeos en UNA transacción.
 -- Termina siempre en error a propósito (rollback): no deja nada escrito.
--- Generado desde supabase/migrations/20261119120000_cash_register.sql.
+-- Generado desde supabase/migrations/20261214135401_cash_register.sql.
 
 -- Caja: ingresos unificados, salidas de efectivo y cortes de caja.
 -- Las tablas se escriben solo con las funciones de abajo; RLS deja lectura.
