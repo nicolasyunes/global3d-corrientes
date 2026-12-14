@@ -85,7 +85,12 @@ describe('cashOutTotal', () => {
     expect(
       cashOutTotal([
         movement({ amount: 200 }),
-        movement({ id: 'm2', amount: 999, voided_at: '2026-11-19T15:00:00Z', void_reason: 'x' }),
+        movement({
+          id: 'm2',
+          amount: 999,
+          voided_at: '2026-11-19T15:00:00Z',
+          void_reason: 'x',
+        }),
       ]),
     ).toBe(200)
   })
@@ -97,7 +102,11 @@ describe('timeline', () => {
       [entry({ at: '2026-11-19T12:00:00Z' })],
       [
         movement({ at: '2026-11-19T13:00:00Z' }),
-        movement({ id: 'm2', voided_at: '2026-11-19T13:30:00Z', void_reason: 'x' }),
+        movement({
+          id: 'm2',
+          voided_at: '2026-11-19T13:30:00Z',
+          void_reason: 'x',
+        }),
       ],
       [count({ at: '2026-11-19T14:00:00Z' })],
       false,
@@ -123,12 +132,18 @@ describe('timeline', () => {
 
   it('compara horas aunque vengan con distinto formato', () => {
     const rows = timeline(
-      [entry({ at: '2026-11-19T12:00:00+00:00' }), entry({ ref_id: 'r2', at: '2026-11-19T12:30:00.123456Z' })],
+      [
+        entry({ at: '2026-11-19T12:00:00+00:00' }),
+        entry({ ref_id: 'r2', at: '2026-11-19T12:30:00.123456Z' }),
+      ],
       [],
       [],
       false,
     )
-    expect(rows.map((r) => r.type === 'entry' && r.entry.ref_id)).toEqual(['r2', 'r1'])
+    expect(rows.map((r) => r.type === 'entry' && r.entry.ref_id)).toEqual([
+      'r2',
+      'r1',
+    ])
   })
 })
 
@@ -143,17 +158,28 @@ describe('differenceTone', () => {
 
 describe('countChanged', () => {
   it('avisa si el esperado recalculado no coincide con la foto', () => {
-    expect(countChanged(count({ expected: 800, expected_now: 800 }))).toBe(false)
+    expect(countChanged(count({ expected: 800, expected_now: 800 }))).toBe(
+      false,
+    )
     expect(countChanged(count({ expected: 800, expected_now: 300 }))).toBe(true)
     expect(
-      countChanged(count({ expected: 800, expected_now: 300, voided_at: 'x', void_reason: 'y' })),
+      countChanged(
+        count({
+          expected: 800,
+          expected_now: 300,
+          voided_at: 'x',
+          void_reason: 'y',
+        }),
+      ),
     ).toBe(false)
   })
 })
 
 describe('entryHref', () => {
   it('los cobros llevan al pedido', () => {
-    expect(entryHref(entry({ source: 'order_payment', order_id: 'o1' }))).toBe('/admin/orders/o1')
+    expect(entryHref(entry({ source: 'order_payment', order_id: 'o1' }))).toBe(
+      '/admin/orders/o1',
+    )
     expect(entryHref(entry({}))).toBeNull()
   })
 })

@@ -19,7 +19,12 @@ export interface CashOutSheetProps {
 const KINDS: MovementKind[] = ['expense', 'withdrawal', 'refund']
 
 // Salida de efectivo: gasto, retiro o devolución, siempre con motivo.
-export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOutSheetProps) {
+export default function CashOutSheet({
+  open,
+  entries,
+  onClose,
+  onSaved,
+}: CashOutSheetProps) {
   const { current } = useOperator()
   const [kind, setKind] = useState<MovementKind>('expense')
   const [amount, setAmount] = useState('')
@@ -45,11 +50,15 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
     e.preventDefault()
     const n = parseMoney(amount)
     const errs: string[] = []
-    if (n === null || Number.isNaN(n) || n <= 0) errs.push('Escribí el monto que sale')
+    if (n === null || Number.isNaN(n) || n <= 0)
+      errs.push('Escribí el monto que sale')
     if (!reason.trim()) errs.push('Escribí el motivo')
     setErrors(errs)
     if (errs.length > 0) return
-    const picked = kind === 'refund' ? refundable.find((x) => `${x.source}:${x.ref_id}` === ref) : undefined
+    const picked =
+      kind === 'refund'
+        ? refundable.find((x) => `${x.source}:${x.ref_id}` === ref)
+        : undefined
     setSaving(true)
     try {
       await registerCashMovement(
@@ -64,7 +73,9 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
       )
       onSaved()
     } catch (err) {
-      setErrors([err instanceof Error ? err.message : 'No se pudo guardar la salida.'])
+      setErrors([
+        err instanceof Error ? err.message : 'No se pudo guardar la salida.',
+      ])
     } finally {
       setSaving(false)
     }
@@ -80,14 +91,29 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
         if (e.key === 'Escape') onClose()
       }}
     >
-      <button type="button" className="omodal__scrim" aria-label="Cerrar" tabIndex={-1} onClick={onClose} />
-      <form className="omodal__panel" onSubmit={(e) => void submit(e)} noValidate>
+      <button
+        type="button"
+        className="omodal__scrim"
+        aria-label="Cerrar"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <form
+        className="omodal__panel"
+        onSubmit={(e) => void submit(e)}
+        noValidate
+      >
         <header className="omodal__head">
           <div>
             <p className="eyebrow">Caja</p>
             <h2 className="omodal__title">Salida de efectivo</h2>
           </div>
-          <button type="button" className="icon-btn" aria-label="Cerrar" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Cerrar"
+            onClick={onClose}
+          >
             <Icon name="close" />
           </button>
         </header>
@@ -95,7 +121,9 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
         <div className="omodal__body">
           <section className="omodal__section">
             {!current && (
-              <p className="banner banner--error">Poné tu PIN para usar la caja</p>
+              <p className="banner banner--error">
+                Poné tu PIN para usar la caja
+              </p>
             )}
             <fieldset className="cash-kinds">
               <legend className="field-label">Tipo</legend>
@@ -126,7 +154,10 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
                 >
                   <option value="">Sin vincular</option>
                   {refundable.map((x) => (
-                    <option key={`${x.source}:${x.ref_id}`} value={`${x.source}:${x.ref_id}`}>
+                    <option
+                      key={`${x.source}:${x.ref_id}`}
+                      value={`${x.source}:${x.ref_id}`}
+                    >
                       {x.label} · {pesos(x.amount)}
                     </option>
                   ))}
@@ -168,7 +199,11 @@ export default function CashOutSheet({ open, entries, onClose, onSaved }: CashOu
             <button type="button" className="btn btn--ghost" onClick={onClose}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn--primary" disabled={saving || !current}>
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={saving || !current}
+            >
               {saving ? 'Guardando…' : 'Guardar salida'}
             </button>
           </div>

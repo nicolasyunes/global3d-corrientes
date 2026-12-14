@@ -16,7 +16,12 @@ export interface CashCountSheetProps {
 }
 
 // Corte de caja: se cuenta el efectivo y el sistema guarda esperado y diferencia.
-export default function CashCountSheet({ open, expected, onClose, onSaved }: CashCountSheetProps) {
+export default function CashCountSheet({
+  open,
+  expected,
+  onClose,
+  onSaved,
+}: CashCountSheetProps) {
   const { current } = useOperator()
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
@@ -46,7 +51,9 @@ export default function CashCountSheet({ open, expected, onClose, onSaved }: Cas
     try {
       setSaved(await registerCashCount(n, current?.id ?? null, note))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar el corte.')
+      setError(
+        err instanceof Error ? err.message : 'No se pudo guardar el corte.',
+      )
     } finally {
       setSaving(false)
     }
@@ -64,14 +71,29 @@ export default function CashCountSheet({ open, expected, onClose, onSaved }: Cas
         if (e.key === 'Escape') onClose()
       }}
     >
-      <button type="button" className="omodal__scrim" aria-label="Cerrar" tabIndex={-1} onClick={onClose} />
-      <form className="omodal__panel" onSubmit={(e) => void submit(e)} noValidate>
+      <button
+        type="button"
+        className="omodal__scrim"
+        aria-label="Cerrar"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <form
+        className="omodal__panel"
+        onSubmit={(e) => void submit(e)}
+        noValidate
+      >
         <header className="omodal__head">
           <div>
             <p className="eyebrow">Caja</p>
             <h2 className="omodal__title">Hacer corte</h2>
           </div>
-          <button type="button" className="icon-btn" aria-label="Cerrar" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Cerrar"
+            onClick={onClose}
+          >
             <Icon name="close" />
           </button>
         </header>
@@ -79,7 +101,9 @@ export default function CashCountSheet({ open, expected, onClose, onSaved }: Cas
         <div className="omodal__body">
           <section className="omodal__section">
             {!current && (
-              <p className="banner banner--error">Poné tu PIN para usar la caja</p>
+              <p className="banner banner--error">
+                Poné tu PIN para usar la caja
+              </p>
             )}
             <p className="cash-expected">
               <span className="muted">Debería haber</span>
@@ -128,15 +152,27 @@ export default function CashCountSheet({ open, expected, onClose, onSaved }: Cas
           )}
           <div className="omodal__actions">
             {saved ? (
-              <button type="button" className="btn btn--primary" onClick={onSaved}>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={onSaved}
+              >
                 Listo
               </button>
             ) : (
               <>
-                <button type="button" className="btn btn--ghost" onClick={onClose}>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={onClose}
+                >
                   Cancelar
                 </button>
-                <button type="submit" className="btn btn--primary" disabled={saving || !current}>
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={saving || !current}
+                >
                   {saving ? 'Guardando…' : 'Guardar corte'}
                 </button>
               </>

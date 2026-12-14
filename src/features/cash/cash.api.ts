@@ -1,6 +1,12 @@
 import { supabase } from '@/lib/supabase'
 import { pageAll } from '@/features/stats/paging'
-import type { CashCount, CashEntry, CashExpected, CashMovement, MovementKind } from './cash'
+import type {
+  CashCount,
+  CashEntry,
+  CashExpected,
+  CashMovement,
+  MovementKind,
+} from './cash'
 
 // Los errores de la base vienen en castellano, listos para la pantalla.
 function fail(error: { message: string }): never {
@@ -27,7 +33,10 @@ function toCount(r: Raw): CashCount {
 }
 
 // PostgREST corta en 1000 filas: se lee por páginas con orden estable.
-export async function listCashEntries(from: Date, to: Date): Promise<CashEntry[]> {
+export async function listCashEntries(
+  from: Date,
+  to: Date,
+): Promise<CashEntry[]> {
   const args = { p_from: from.toISOString(), p_to: to.toISOString() }
   const rows = await pageAll<Raw>(
     (a, b) =>
@@ -35,9 +44,15 @@ export async function listCashEntries(from: Date, to: Date): Promise<CashEntry[]
         .rpc('cash_entries', args)
         .order('at', { ascending: true })
         .order('ref_id', { ascending: true })
-        .range(a, b) as unknown as PromiseLike<{ data: Raw[] | null; error: { message: string } | null }>,
+        .range(a, b) as unknown as PromiseLike<{
+        data: Raw[] | null
+        error: { message: string } | null
+      }>,
   )
-  return rows.map((r) => ({ ...(r as unknown as CashEntry), amount: num(r.amount) }))
+  return rows.map((r) => ({
+    ...(r as unknown as CashEntry),
+    amount: num(r.amount),
+  }))
 }
 
 export async function getCashExpected(): Promise<CashExpected> {
@@ -53,7 +68,10 @@ export async function getCashExpected(): Promise<CashExpected> {
   }
 }
 
-export async function listCashMovements(from: Date, to: Date): Promise<CashMovement[]> {
+export async function listCashMovements(
+  from: Date,
+  to: Date,
+): Promise<CashMovement[]> {
   const { data, error } = await supabase
     .from('cash_movements')
     .select('*')
@@ -64,7 +82,10 @@ export async function listCashMovements(from: Date, to: Date): Promise<CashMovem
   return ((data ?? []) as Raw[]).map(toMovement)
 }
 
-export async function listCashCounts(from: Date, to: Date): Promise<CashCount[]> {
+export async function listCashCounts(
+  from: Date,
+  to: Date,
+): Promise<CashCount[]> {
   const { data, error } = await supabase.rpc('cash_counts_between', {
     p_from: from.toISOString(),
     p_to: to.toISOString(),
@@ -81,7 +102,10 @@ export interface UnpaidDelivery {
 }
 
 // Pedidos entregados en el período que siguen con saldo: ¿se cobró sin cargarlo?
-export async function listUnpaidDeliveries(from: Date, to: Date): Promise<UnpaidDelivery[]> {
+export async function listUnpaidDeliveries(
+  from: Date,
+  to: Date,
+): Promise<UnpaidDelivery[]> {
   const { data, error } = await supabase
     .from('sales')
     .select('sold_at, order_id, orders(id, title, pending_balance)')
@@ -94,7 +118,11 @@ export async function listUnpaidDeliveries(from: Date, to: Date): Promise<Unpaid
   type Row = {
     sold_at: string
     order_id: string
-    orders: { id: string; title: string | null; pending_balance: number | null } | null
+    orders: {
+      id: string
+      title: string | null
+      pending_balance: number | null
+    } | null
   }
   return ((data ?? []) as unknown as Row[])
     .filter((r) => num(r.orders?.pending_balance) > 0)

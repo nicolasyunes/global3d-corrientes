@@ -68,7 +68,9 @@ export const METHOD_BUCKETS = [
 export type MethodBucket = (typeof METHOD_BUCKETS)[number]['key']
 
 export function bucketOf(method: string | null): MethodBucket {
-  return METHOD_BUCKETS.some((b) => b.key === method) ? (method as MethodBucket) : 'other'
+  return METHOD_BUCKETS.some((b) => b.key === method)
+    ? (method as MethodBucket)
+    : 'other'
 }
 
 export function methodTotals(entries: readonly CashEntry[]) {
@@ -77,7 +79,11 @@ export function methodTotals(entries: readonly CashEntry[]) {
     const k = bucketOf(e.method)
     sums.set(k, (sums.get(k) ?? 0) + e.amount)
   }
-  return METHOD_BUCKETS.map((b) => ({ key: b.key, label: b.label, amount: sums.get(b.key) ?? 0 }))
+  return METHOD_BUCKETS.map((b) => ({
+    key: b.key,
+    label: b.label,
+    amount: sums.get(b.key) ?? 0,
+  }))
 }
 
 export function cashOutTotal(ms: readonly CashMovement[]): number {
@@ -90,7 +96,11 @@ export type TimelineRow =
   | { type: 'count'; key: string; at: string; count: CashCount }
 
 // A igual hora, el corte va primero: incluye lo que pasó en ese instante.
-const RANK: Record<TimelineRow['type'], number> = { count: 0, movement: 1, entry: 2 }
+const RANK: Record<TimelineRow['type'], number> = {
+  count: 0,
+  movement: 1,
+  entry: 2,
+}
 
 export function timeline(
   entries: readonly CashEntry[],
@@ -107,14 +117,25 @@ export function timeline(
     })),
     ...movements
       .filter((m) => showVoided || !m.voided_at)
-      .map((m) => ({ type: 'movement' as const, key: `m-${m.id}`, at: m.at, movement: m })),
+      .map((m) => ({
+        type: 'movement' as const,
+        key: `m-${m.id}`,
+        at: m.at,
+        movement: m,
+      })),
     ...counts
       .filter((c) => showVoided || !c.voided_at)
-      .map((c) => ({ type: 'count' as const, key: `c-${c.id}`, at: c.at, count: c })),
+      .map((c) => ({
+        type: 'count' as const,
+        key: `c-${c.id}`,
+        at: c.at,
+        count: c,
+      })),
   ]
   return rows.sort(
     (a, b) =>
-      new Date(b.at).getTime() - new Date(a.at).getTime() || RANK[a.type] - RANK[b.type],
+      new Date(b.at).getTime() - new Date(a.at).getTime() ||
+      RANK[a.type] - RANK[b.type],
   )
 }
 
