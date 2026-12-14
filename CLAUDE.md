@@ -72,6 +72,13 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Una sola caja de efectivo, continua: `cash_expected()` = último corte contado + efectivo que entró − salidas. Sin cortes suma todo el efectivo histórico: el primer corte hace de fondo inicial. Cortes en `cash_counts` (guardan la foto de lo esperado) y salidas en `cash_movements` (gasto, retiro, devolución). Solo se escriben con `register_cash_*`; anular (`void_cash_*`) es solo admin, con motivo.
 - Migración `20261214135401_cash_register.sql`; chequeos con rollback en `supabase/checks/cash_checks.sql`.
 
+## Pase de operador (PIN verificado en la base)
+
+- `operator_login` entrega un pase que el front manda como `x-operator-token` (solo a `/rest/v1/`). Toda función que reciba el operador tiene que empezar con `perform public._require_session(p_operator);`. `service_role` y el editor SQL no lo necesitan.
+- 5 PIN fallidos bloquean 5 minutos. `transactions` y `filament_movements` se escriben solo con funciones.
+- Etapa 1 aplicada (`20261214141017_operator_session.sql`): sin pase todavía se deja pasar. Etapa 2 (`supabase/pending/operator_session_enforce.sql`): aplicarla recién cuando el front nuevo esté en producción.
+- Spec: `docs/superpowers/specs/2026-12-14-pase-de-operador-design.md`.
+
 ## Imagen a SVG (`src/features/tools/vectorize.ts`)
 
 - Usa `vtracer-wasm` (MIT): posteriza, luego `to_svg` en modo polygon (jerarquía cutout, `colorPrecision` 0). El modo spline de esta build está roto; `colorPrecision` 8 falla la librería.
