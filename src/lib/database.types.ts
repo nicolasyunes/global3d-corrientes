@@ -1872,6 +1872,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      operator_login: {
+        Args: { p_operator: string; p_pin: string }
+        Returns: Json
+      }
+      operator_touch: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      operator_logout: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       verify_operator_pin: {
         Args: { p_operator: string; p_pin: string }
         Returns: boolean
