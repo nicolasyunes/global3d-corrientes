@@ -5,19 +5,27 @@ import { parseMoney } from '@/features/orders/orderDraft'
 import { pesos } from '@/features/sales/sales'
 import '@/features/orders/order-modal.css'
 import './cash.css'
-import { differenceTone, type CashCount, type CashExpected } from './cash'
+import {
+  accountLabel,
+  differenceTone,
+  type AccountMethod,
+  type CashCount,
+  type CashExpected,
+} from './cash'
 import { registerCashCount } from './cash.api'
 
 export interface CashCountSheetProps {
   open: boolean
+  method: AccountMethod
   expected: CashExpected | null
   onClose: () => void
   onSaved: () => void
 }
 
-// Corte de caja: se cuenta el efectivo y el sistema guarda esperado y diferencia.
+// Corte de una cuenta: se cuenta el saldo y el sistema guarda esperado y diferencia.
 export default function CashCountSheet({
   open,
+  method,
   expected,
   onClose,
   onSaved,
@@ -49,7 +57,7 @@ export default function CashCountSheet({
     setSaving(true)
     setError(null)
     try {
-      setSaved(await registerCashCount(n, current?.id ?? null, note))
+      setSaved(await registerCashCount(n, current?.id ?? null, note, method))
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'No se pudo guardar el corte.',
@@ -60,6 +68,9 @@ export default function CashCountSheet({
   }
 
   const tone = saved ? differenceTone(saved.difference) : null
+  const label = accountLabel(method)
+  const countedLabel =
+    method === 'cash' ? 'Efectivo contado' : `Saldo contado en ${label}`
 
   return (
     <div
@@ -86,7 +97,7 @@ export default function CashCountSheet({
         <header className="omodal__head">
           <div>
             <p className="eyebrow">Caja</p>
-            <h2 className="omodal__title">Hacer corte</h2>
+            <h2 className="omodal__title">Hacer corte · {label}</h2>
           </div>
           <button
             type="button"
@@ -112,7 +123,7 @@ export default function CashCountSheet({
             {saved ? (
               <p className={`cash-diff cash-diff--${tone}`}>
                 {tone === 'ok'
-                  ? 'La caja cierra justo.'
+                  ? 'Cierra justo.'
                   : tone === 'short'
                     ? `Faltan ${pesos(-saved.difference)}`
                     : `Sobran ${pesos(saved.difference)}`}
@@ -120,7 +131,7 @@ export default function CashCountSheet({
             ) : (
               <>
                 <label className="field-label" htmlFor="cash-counted">
-                  Efectivo contado
+                  {countedLabel}
                 </label>
                 <input
                   id="cash-counted"

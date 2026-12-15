@@ -5,7 +5,14 @@ import { parseMoney } from '@/features/orders/orderDraft'
 import { pesos } from '@/features/sales/sales'
 import '@/features/orders/order-modal.css'
 import './cash.css'
-import { MOVEMENT_KIND_LABELS, type CashEntry, type MovementKind } from './cash'
+import {
+  ACCOUNT_METHODS,
+  MOVEMENT_KIND_LABELS,
+  accountLabel,
+  type AccountMethod,
+  type CashEntry,
+  type MovementKind,
+} from './cash'
 import { registerCashMovement } from './cash.api'
 
 export interface CashOutSheetProps {
@@ -16,9 +23,9 @@ export interface CashOutSheetProps {
   onSaved: () => void
 }
 
-const KINDS: MovementKind[] = ['expense', 'withdrawal', 'refund']
+const KINDS: MovementKind[] = ['expense', 'withdrawal', 'refund', 'transfer']
 
-// Salida de efectivo: gasto, retiro o devolución, siempre con motivo.
+// Salida de una cuenta (gasto, retiro, devolución) o pasaje entre cuentas.
 export default function CashOutSheet({
   open,
   entries,
@@ -27,6 +34,8 @@ export default function CashOutSheet({
 }: CashOutSheetProps) {
   const { current } = useOperator()
   const [kind, setKind] = useState<MovementKind>('expense')
+  const [method, setMethod] = useState<AccountMethod>('cash')
+  const [toMethod, setToMethod] = useState<AccountMethod | ''>('')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [ref, setRef] = useState('')
@@ -36,6 +45,8 @@ export default function CashOutSheet({
   useEffect(() => {
     if (!open) return
     setKind('expense')
+    setMethod('cash')
+    setToMethod('')
     setAmount('')
     setReason('')
     setRef('')
@@ -45,6 +56,7 @@ export default function CashOutSheet({
   if (!open) return null
 
   const refundable = entries.filter((e) => e.source !== 'filament')
+  const isTransfer = kind === 'transfer'
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -53,6 +65,7 @@ export default function CashOutSheet({
     if (n === null || Number.isNaN(n) || n <= 0)
       errs.push('Escribí el monto que sale')
     if (!reason.trim()) errs.push('Escribí el motivo')
+    if (isTransfer && !toMethod) errs.push('Elegí a qué cuenta pasa la plata')
     setErrors(errs)
     if (errs.length > 0) return
     const picked =
@@ -68,6 +81,8 @@ export default function CashOutSheet({
           reason: reason.trim(),
           orderId: picked?.source === 'order_payment' ? picked.order_id : null,
           saleId: picked?.source === 'sale' ? picked.ref_id : null,
+          method,
+          toMethod: isTransfer ? (toMethod as AccountMethod) : null,
         },
         current?.id ?? null,
       )
@@ -86,7 +101,7 @@ export default function CashOutSheet({
       className="omodal"
       role="dialog"
       aria-modal="true"
-      aria-label="Salida de efectivo"
+      aria-label="Salida / pasaje"
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
@@ -106,7 +121,7 @@ export default function CashOutSheet({
         <header className="omodal__head">
           <div>
             <p className="eyebrow">Caja</p>
-            <h2 className="omodal__title">Salida de efectivo</h2>
+            <h2 className="omodal__title">Salida / pasaje</h2>
           </div>
           <button
             type="button"
@@ -140,6 +155,49 @@ export default function CashOutSheet({
                 </label>
               ))}
             </fieldset>
+
+            <label className="field-label" htmlFor="cash-method">
+              {isTransfer ? 'Desde la cuenta' : 'Medio'}
+            </label>
+            <select
+              id="cash-method"
+              className="input"
+              value={method}
+              onChange={(e) => {
+                const v = e.target.value as AccountMethod
+                setMethod(v)
+                if (toMethod === v) setToMethod('')
+              }}
+            >
+              {ACCOUNT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {accountLabel(m)}
+                </option>
+              ))}
+            </select>
+
+            {isTransfer && (
+              <>
+                <label className="field-label" htmlFor="cash-to-method">
+                  A la cuenta
+                </label>
+                <select
+                  id="cash-to-method"
+                  className="input"
+                  value={toMethod}
+                  onChange={(e) =>
+                    setToMethod(e.target.value as AccountMethod | '')
+                  }
+                >
+                  <option value="">Elegí…</option>
+                  {ACCOUNT_METHODS.filter((m) => m !== method).map((m) => (
+                    <option key={m} value={m}>
+                      {accountLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
 
             {kind === 'refund' && (
               <>
