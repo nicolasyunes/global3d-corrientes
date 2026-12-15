@@ -1,40 +1,9 @@
 /* Caja: pestaña de Ventas, hojas de corte y salida. */
 
-.cash-now {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line, #ddd);
-  border-radius: 12px;
-  background: var(--surface, #fff);
-}
-.cash-now__amount {
-  font-size: 1.75rem;
-  font-weight: 700;
-}
 .cash-now__actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.cash-totals {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
-.cash-totals li {
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface-2, #f2f0ec);
 }
 
 .cash-list {
@@ -105,4 +74,94 @@
   display: flex;
   gap: 6px;
   grid-column: 1 / -1;
+}
+
+.cash-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.cash-account {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.cash-account__name {
+  margin: 0;
+  font-size: 1rem;
+}
+.cash-account__amount {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.cash-account .cash-diff {
+  padding: 6px 10px;
+  font-size: 0.9rem;
+}
+
+.cash-table-wrap {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.cash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.cash-table th,
+.cash-table td {
+  padding: 8px 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line, #eee);
+}
+.cash-table th:first-child,
+.cash-table td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--surface, #fff);
+}
+.cash-table tfoot th,
+.cash-table tfoot td {
+  font-weight: 700;
+}
+
+.cash-orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.cash-orders section {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-2, #f2f0ec);
+}
+.cash-orders h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.cash-orders__total {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.cash-orders ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cash-orders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
