@@ -15,6 +15,7 @@ import {
   type CategoryMeta,
 } from '../lib/catalog'
 import { useShop } from '../lib/data'
+import { promisesYearEnd, showYearEndBand } from '../lib/season'
 import { usePageTitle } from '../lib/usePageTitle'
 import { waLink } from '../lib/whatsapp'
 import { GridSkeleton, LoadError } from './states'
@@ -26,6 +27,8 @@ const PHOTOS_PER_TILE = 60
 export function Home() {
   usePageTitle(null)
   const { families, settings, status, reload } = useShop()
+  const yearEnd = promisesYearEnd()
+  const yearEndBand = showYearEndBand()
   const featured = families.filter((f) => f.featured)
   const inStockNow = families.filter(
     (f) => f.saleMode === 'stock' && inStock(f),
@@ -71,8 +74,9 @@ export function Home() {
                 Vasos, trofeos, llaveros y regalos con el logo de tu empresa
               </h1>
               <p className="lead">
-                Para empresas, clubes y eventos. Pedí tu presupuesto y lo tenés
-                antes de fin de año.
+                {yearEnd
+                  ? 'Para empresas, clubes y eventos. Pedí tu presupuesto y lo tenés antes de fin de año.'
+                  : 'Para empresas, clubes y eventos. Pedí tu presupuesto sin compromiso y te respondemos por WhatsApp.'}
               </p>
             </div>
             <div className="hero-cta">
@@ -205,31 +209,33 @@ export function Home() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 8 }}>
-        <div className="container">
-          <div className="band band-dark">
-            <div className="stack" style={{ gap: 8 }}>
-              <span
-                className="badge"
-                style={{
-                  background: 'var(--accent)',
-                  color: 'var(--on-accent)',
-                }}
-              >
-                Fin de año
-              </span>
-              <h2>Regalos, trofeos y egresados</h2>
-              <p className="muted">
-                Pedidos personalizados para fin de año. Para empresas, precios
-                por cantidad.
-              </p>
+      {yearEndBand && (
+        <section className="section" style={{ paddingTop: 8 }}>
+          <div className="container">
+            <div className="band band-dark">
+              <div className="stack" style={{ gap: 8 }}>
+                <span
+                  className="badge"
+                  style={{
+                    background: 'var(--accent)',
+                    color: 'var(--on-accent)',
+                  }}
+                >
+                  Fin de año
+                </span>
+                <h2>Regalos, trofeos y egresados</h2>
+                <p className="muted">
+                  Pedidos personalizados para fin de año. Para empresas, precios
+                  por cantidad.
+                </p>
+              </div>
+              <Link to="/a-medida?tipo=empresa" className="btn btn-primary">
+                Cotizar mi pedido
+              </Link>
             </div>
-            <Link to="/a-medida?tipo=empresa" className="btn btn-primary">
-              Cotizar mi pedido
-            </Link>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {ready.length > 0 && (
         <section
