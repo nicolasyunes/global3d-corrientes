@@ -53,9 +53,28 @@ vi.mock('@/features/operators/operator-context', () => ({
   }),
 }))
 
+vi.mock('@/features/cash/CashTab', () => ({
+  default: () => <p>Pestaña caja</p>,
+}))
+
 import SalesPage from './SalesPage'
 
 describe('SalesPage', () => {
+  it('la pestaña Caja vive en la URL', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/ventas?tab=caja']}>
+        <SalesPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Pestaña caja')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Caja' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Ventas' }))
+    expect(screen.queryByText('Pestaña caja')).not.toBeInTheDocument()
+  })
+
   it('lista ventas de hoy con totales y filtra por canal', async () => {
     render(
       <MemoryRouter>

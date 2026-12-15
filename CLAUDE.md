@@ -65,6 +65,22 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Admin: `src/features/shipping/` = pantalla **Cotizar envío** (`/admin/envios`), con cajas o medidas a mano y copiar para WhatsApp. Las cajas y el CP de origen los edita el admin desde ahí. La caja de cada producto se elige en su ficha ("Tienda online").
 - PAQ.AR es otra API (alta de envíos, rótulos, seguimiento, con `agreement` + API-Key). Todavía no se usa.
 
+## Caja (Ventas → pestaña Caja)
+
+- `/admin/ventas?tab=caja`; código en `src/features/cash/`. Spec: `docs/superpowers/specs/2026-11-19-caja-design.md`.
+- Ingresos: función `cash_entries(from, to)` = cobros de pedidos (`transactions` `3d_service`), ventas sin pedido (`sales.order_id is null`, incluye Mercado Libre) y `filament_sales`, sin anulados. La entrega de un pedido nunca es ingreso. Números (Resumen y Caja y filamento) usa la misma función.
+- Un corte por cuenta: Efectivo, Transferencia, Mercado Pago, Ualá y Brubank (`other` no se cuadra). `cash_expected(p_at, p_method)` = último corte de ese medio contado + ingresos del medio + pasajes recibidos − salidas del medio (incluye pasajes enviados). Sin cortes de un medio suma todo su histórico: el primer corte de cada cuenta hace de fondo inicial. Cortes en `cash_counts` (guardan la foto de lo esperado, con `method`) y salidas en `cash_movements` (`method`; gasto, retiro, devolución y `transfer` = pasaje entre cuentas, una sola fila con `to_method`). Solo se escriben con `register_cash_*`; anular (`void_cash_*`) es solo admin, con motivo; anular un pasaje revierte las dos puntas.
+- `cash_entries` trae `kind` (`deposit`, `balance`, `full`, `payment`, `counter`, `filament`) para el cobrado por tipo × medio. `cash_open_orders()` alimenta "Señas que quedan" (cobrado en pedidos sin entregar) y "Saldos por cobrar".
+- Al reemplazar las funciones `register_cash_*` hay que escribir a mano `perform public._require_session(p_operator);` justo después del `begin` (la migración del pase se la inyectó a las anteriores).
+- Migraciones `20261214135401_cash_register.sql` y `20261215130002_cash_by_method.sql` (esta última aplicada el 2026-12-15); chequeos con rollback en `supabase/checks/cash_checks.sql` (migración original, ya no se puede volver a correr) y `supabase/checks/cash_method_checks.sql` (se manda después del texto de la migración, en una sola llamada). Spec: `docs/superpowers/specs/2026-12-15-caja-por-medio-design.md`.
+
+## Pase de operador (PIN verificado en la base)
+
+- `operator_login` entrega un pase que el front manda como `x-operator-token` (solo a `/rest/v1/`). Toda función que reciba el operador tiene que empezar con `perform public._require_session(p_operator);`. `service_role` y el editor SQL no lo necesitan.
+- 5 PIN fallidos bloquean 5 minutos. `transactions` y `filament_movements` se escriben solo con funciones.
+- Etapa 1 aplicada (`20261214141017_operator_session.sql`): sin pase todavía se deja pasar. Etapa 2 (`supabase/pending/operator_session_enforce.sql`): aplicarla recién cuando el front nuevo esté en producción.
+- Spec: `docs/superpowers/specs/2026-12-14-pase-de-operador-design.md`.
+
 ## Imagen a SVG (`src/features/tools/vectorize.ts`)
 
 - Usa `vtracer-wasm` (MIT): posteriza, luego `to_svg` en modo polygon (jerarquía cutout, `colorPrecision` 0). El modo spline de esta build está roto; `colorPrecision` 8 falla la librería.
@@ -73,6 +89,8 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Se descartó Convertio (Potrace es monocromo) e imagetracerjs.
 
 ## Pendientes
+
+- Caja: pagos de filamento `mixed` (migración `20261112190847`) caen en "Otros" y no suman a ninguna cuenta; si se usan, `cash_entries` tiene que repartir efectivo y transferencia. `cash_open_orders.paid` ignora devoluciones vinculadas al pedido.
 
 - Probar Imagen a SVG con logos reales (letras finas, degradés).
 - Llavero y vaso: alcanza con que se puedan descargar; no hace falta panel de guardado por ahora.

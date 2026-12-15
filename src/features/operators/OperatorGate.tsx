@@ -33,16 +33,23 @@ function WhoIsHere() {
   const [pin, setPin] = useState('')
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
 
   async function submit(value: string) {
     setBusy(true)
     setWrong(false)
+    setFailure(null)
     try {
       const ok = await select(picked, value)
       if (!ok) {
         setWrong(true)
         setPin('')
       }
+    } catch (err) {
+      setFailure(
+        err instanceof Error ? err.message : 'No se pudo verificar el PIN.',
+      )
+      setPin('')
     } finally {
       setBusy(false)
     }
@@ -72,6 +79,7 @@ function WhoIsHere() {
                 setPicked(op.id)
                 setPin('')
                 setWrong(false)
+                setFailure(null)
               }}
             >
               <span
@@ -89,10 +97,10 @@ function WhoIsHere() {
           onChange={setPin}
           onComplete={submit}
           disabled={busy}
-          error={wrong}
+          error={wrong || failure !== null}
         />
         <p className="gate__msg" role="alert">
-          {wrong ? 'PIN incorrecto. Probá de nuevo.' : ' '}
+          {failure ?? (wrong ? 'PIN incorrecto. Probá de nuevo.' : ' ')}
         </p>
         <button
           type="button"

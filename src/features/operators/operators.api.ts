@@ -23,16 +23,39 @@ export async function listOperators(): Promise<Operator[]> {
   return data ?? []
 }
 
-export async function verifyOperatorPin(
+// Verifica el PIN y devuelve el pase de operador; null si el PIN está mal.
+export async function operatorLogin(
   id: string,
   pin: string,
-): Promise<boolean> {
-  const { data, error } = await supabase.rpc('verify_operator_pin', {
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('operator_login', {
     p_operator: id,
     p_pin: pin,
   })
   if (error) throw error
+  const res = data as {
+    ok: boolean
+    token?: string
+    locked_seconds?: number | null
+  }
+  if (res.ok && res.token) return res.token
+  if (res.locked_seconds) {
+    const min = Math.ceil(res.locked_seconds / 60)
+    throw new Error(`Demasiados intentos. Probá en ${min} min.`)
+  }
+  return null
+}
+
+// Renueva el pase mientras se usa la app; false si ya no vale.
+export async function operatorTouch(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('operator_touch')
+  if (error) throw error
   return data === true
+}
+
+export async function operatorLogout(): Promise<void> {
+  const { error } = await supabase.rpc('operator_logout')
+  if (error) throw error
 }
 
 export async function createOperator(
