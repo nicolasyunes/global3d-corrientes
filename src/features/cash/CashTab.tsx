@@ -7,30 +7,38 @@ import {
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
 } from '@/lib/domain-constants'
+import CashAccounts from './CashAccounts'
+import CashBreakdown from './CashBreakdown'
 import CashCountSheet from './CashCountSheet'
+import CashOrders from './CashOrders'
 import CashOutSheet from './CashOutSheet'
 import {
+  ACCOUNT_METHODS,
   MOVEMENT_KIND_LABELS,
-  cashOutTotal,
+  accountLabel,
   countChanged,
   differenceTone,
   entryHref,
-  methodTotals,
+  filterTimeline,
+  formatHour,
+  routeLabel,
   timeline,
+  type AccountMethod,
   type CashCount,
   type CashEntry,
   type CashExpected,
   type CashMovement,
+  type OpenOrder,
 } from './cash'
 import {
-  getCashExpected,
+  getAllExpected,
   listCashCounts,
   listCashEntries,
   listCashMovements,
-  listUnpaidDeliveries,
+  listLastCounts,
+  listOpenOrders,
   voidCashCount,
   voidCashMovement,
-  type UnpaidDelivery,
 } from './cash.api'
 import './cash.css'
 
@@ -46,17 +54,6 @@ function todayIso(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-function hour(iso: string, withDate: boolean): string {
-  const d = new Date(iso)
-  const t = d.toLocaleTimeString('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  return withDate
-    ? `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} ${t}`
-    : t
-}
-
 function methodLabel(m: string | null): string {
   return m && m in PAYMENT_METHOD_LABELS
     ? PAYMENT_METHOD_LABELS[m as PaymentMethod]
@@ -67,11 +64,14 @@ interface Data {
   entries: CashEntry[]
   movements: CashMovement[]
   counts: CashCount[]
-  expected: CashExpected
-  unpaid: UnpaidDelivery[]
+  expected: Record<AccountMethod, CashExpected>
+  last: Record<AccountMethod, CashCount | null>
+  openOrders: OpenOrder[]
 }
 
-// Caja: cada peso que entra o sale, cortes de caja y el efectivo que debería haber.
+type Sheet = { type: 'count'; method: AccountMethod } | { type: 'out' } | null
+
+// Caja: cuentas con su corte, cobrado por tipo y medio, señas, saldos y movimientos.
 export default function CashTab() {
   const { current, isAdmin, byId } = useOperator()
   const [period, setPeriod] = useState<PeriodKind>('today')
@@ -79,7 +79,8 @@ export default function CashTab() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showVoided, setShowVoided] = useState(false)
-  const [sheet, setSheet] = useState<'count' | 'out' | null>(null)
+  const [filter, setFilter] = useState<AccountMethod | 'all'>('all')
+  const [sheet, setSheet] = useState<Sheet>(null)
 
   const range = useMemo(
     () =>
@@ -93,11 +94,12 @@ export default function CashTab() {
       listCashEntries(range.from, range.to),
       listCashMovements(range.from, range.to),
       listCashCounts(range.from, range.to),
-      getCashExpected(),
-      listUnpaidDeliveries(range.from, range.to),
+      getAllExpected(),
+      listLastCounts(),
+      listOpenOrders(),
     ])
-      .then(([entries, movements, counts, expected, unpaid]) =>
-        setData({ entries, movements, counts, expected, unpaid }),
+      .then(([entries, movements, counts, expected, last, openOrders]) =>
+        setData({ entries, movements, counts, expected, last, openOrders }),
       )
       .catch((err) =>
         setError(
@@ -119,43 +121,31 @@ export default function CashTab() {
 
   return (
     <div className="cash-tab">
+      <h2 className="visually-hidden">Caja</h2>
       {error && (
         <p className="banner banner--error" role="alert">
           {error}
         </p>
       )}
 
-      <section className="cash-now" aria-label="Efectivo ahora">
-        <div>
-          <p className="muted">Efectivo que debería haber</p>
-          <p className="cash-now__amount num">
-            {data ? pesos(data.expected.expected) : '…'}
-          </p>
-          {data && (
-            <p className="muted">
-              {data.expected.since
-                ? `desde el corte de las ${hour(data.expected.since, true)} (contado ${pesos(data.expected.base)})`
-                : 'sin cortes todavía: hacé el primero contando la caja'}
-            </p>
-          )}
-        </div>
-        <div className="cash-now__actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => setSheet('count')}
-          >
-            Hacer corte
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => setSheet('out')}
-          >
-            Salida de efectivo
-          </button>
-        </div>
-      </section>
+      {data ? (
+        <CashAccounts
+          expected={data.expected}
+          last={data.last}
+          onCount={(method) => setSheet({ type: 'count', method })}
+        />
+      ) : (
+        !error && <p className="muted">Cargando…</p>
+      )}
+      <div className="cash-now__actions">
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => setSheet({ type: 'out' })}
+        >
+          Salida / pasaje
+        </button>
+      </div>
 
       <div className="chips" role="group" aria-label="Período de caja">
         {PERIODS.map((p) => (
@@ -194,38 +184,32 @@ export default function CashTab() {
         </div>
       )}
 
-      {!data && !error && <p className="muted">Cargando…</p>}
       {data && (
         <>
-          <ul className="cash-totals" aria-label="Totales por medio">
-            {methodTotals(data.entries).map((t) => (
-              <li key={t.key}>
-                <span className="muted">{t.label}</span>
-                <strong className="num">{pesos(t.amount)}</strong>
-              </li>
-            ))}
-            <li>
-              <span className="muted">Salidas de efectivo</span>
-              <strong className="num">
-                {pesos(cashOutTotal(data.movements))}
-              </strong>
-            </li>
-          </ul>
+          <CashBreakdown entries={data.entries} movements={data.movements} />
+          <CashOrders orders={data.openOrders} />
 
-          {data.unpaid.length > 0 && (
-            <div className="banner" role="status">
-              <p>Entregados con saldo pendiente: ¿cobraste el saldo?</p>
-              <ul>
-                {data.unpaid.map((u) => (
-                  <li key={u.orderId}>
-                    <Link to={`/admin/orders/${u.orderId}`}>
-                      {u.title} · falta {pesos(u.balance)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <div className="chips" role="group" aria-label="Filtrar por medio">
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={filter === 'all'}
+              onClick={() => setFilter('all')}
+            >
+              Todos
+            </button>
+            {ACCOUNT_METHODS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="chip"
+                aria-pressed={filter === m}
+                onClick={() => setFilter(m)}
+              >
+                {accountLabel(m)}
+              </button>
+            ))}
+          </div>
 
           <label>
             <input
@@ -240,18 +224,16 @@ export default function CashTab() {
             0 && <p className="muted">No hubo movimientos en este período.</p>}
 
           <ul className="cash-list" aria-label="Movimientos">
-            {timeline(
-              data.entries,
-              data.movements,
-              data.counts,
-              showVoided,
+            {filterTimeline(
+              timeline(data.entries, data.movements, data.counts, showVoided),
+              filter,
             ).map((row) => {
               if (row.type === 'entry') {
                 const e = row.entry
                 const href = entryHref(e)
                 return (
                   <li key={row.key} className="cash-row">
-                    <span className="muted">{hour(e.at, withDate)}</span>
+                    <span className="muted">{formatHour(e.at, withDate)}</span>
                     <span>
                       {href ? <Link to={href}>{e.label}</Link> : e.label}
                     </span>
@@ -271,14 +253,16 @@ export default function CashTab() {
                     key={row.key}
                     className={`cash-row cash-row--out${m.voided_at ? ' cash-row--voided' : ''}`}
                   >
-                    <span className="muted">{hour(m.at, withDate)}</span>
+                    <span className="muted">{formatHour(m.at, withDate)}</span>
                     <span>{`${MOVEMENT_KIND_LABELS[m.kind]} · ${m.reason}`}</span>
                     <span className="cash-row__amount num">
-                      −{pesos(m.amount)}
+                      {m.kind === 'transfer'
+                        ? pesos(m.amount)
+                        : `−${pesos(m.amount)}`}
                     </span>
                     <span className="cash-row__meta muted">
                       {[
-                        'Efectivo',
+                        routeLabel(m),
                         name(m.operator_id),
                         m.voided_at ? `Anulada: ${m.void_reason}` : null,
                       ]
@@ -306,10 +290,10 @@ export default function CashTab() {
                   key={row.key}
                   className={`cash-row cash-row--count${c.voided_at ? ' cash-row--voided' : ''}`}
                 >
-                  <span className="muted">{hour(c.at, withDate)}</span>
+                  <span className="muted">{formatHour(c.at, withDate)}</span>
                   <span>
-                    <strong>Corte</strong> · contado {pesos(c.counted)} ·
-                    esperado {pesos(c.expected)}
+                    <strong>Corte</strong> · {accountLabel(c.method)} · contado{' '}
+                    {pesos(c.counted)} · esperado {pesos(c.expected)}
                   </span>
                   <span className={`cash-diff cash-diff--${tone} num`}>
                     {tone === 'ok'
@@ -347,13 +331,16 @@ export default function CashTab() {
       )}
 
       <CashCountSheet
-        open={sheet === 'count'}
-        expected={data?.expected ?? null}
+        open={sheet?.type === 'count'}
+        method={sheet?.type === 'count' ? sheet.method : 'cash'}
+        expected={
+          sheet?.type === 'count' ? (data?.expected[sheet.method] ?? null) : null
+        }
         onClose={() => setSheet(null)}
         onSaved={done}
       />
       <CashOutSheet
-        open={sheet === 'out'}
+        open={sheet?.type === 'out'}
         entries={data?.entries ?? []}
         onClose={() => setSheet(null)}
         onSaved={done}
