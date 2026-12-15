@@ -1,3 +1,4 @@
+-- OBSOLETO: recrea las firmas viejas (una sola caja de efectivo); ya no corre sobre la base actual. Usar cash_method_checks.sql.
 -- Verificación de la caja: migración + chequeos en UNA transacción.
 -- Termina siempre en error a propósito (rollback): no deja nada escrito.
 -- Generado desde supabase/migrations/20261214135401_cash_register.sql.

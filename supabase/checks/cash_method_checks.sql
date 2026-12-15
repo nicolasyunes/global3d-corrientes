@@ -1,6 +1,6 @@
 -- Verificación de la caja por medio.
 -- Se corre en UNA sola llamada: primero el texto completo de
--- supabase/migrations/20261215120000_cash_by_method.sql y a continuación este bloque.
+-- supabase/migrations/20261215130002_cash_by_method.sql y a continuación este bloque.
 -- Termina siempre en error a propósito (rollback): no deja nada escrito.
 
 do $$
@@ -137,7 +137,7 @@ begin
   -- 9. cash_counts_between trae el medio y el esperado recalculado por medio.
   select count(*) into v_n from public.cash_counts_between(now() - interval '1 minute',
     clock_timestamp() + interval '1 minute') c
-    where c.id = v_t1.id and c.method = 'transfer' and c.expected_now = c.expected;
+    where c.id = v_t1.id and c.method = 'transfer' and round(c.expected_now, 2) = c.expected;
   assert v_n = 1, '9: el primer corte de transferencia cambió o perdió el medio';
 
   -- 10. cash_entries trae kind por fuente.

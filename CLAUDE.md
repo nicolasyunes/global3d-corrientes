@@ -72,7 +72,7 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Un corte por cuenta: Efectivo, Transferencia, Mercado Pago, Ualá y Brubank (`other` no se cuadra). `cash_expected(p_at, p_method)` = último corte de ese medio contado + ingresos del medio + pasajes recibidos − salidas del medio (incluye pasajes enviados). Sin cortes de un medio suma todo su histórico: el primer corte de cada cuenta hace de fondo inicial. Cortes en `cash_counts` (guardan la foto de lo esperado, con `method`) y salidas en `cash_movements` (`method`; gasto, retiro, devolución y `transfer` = pasaje entre cuentas, una sola fila con `to_method`). Solo se escriben con `register_cash_*`; anular (`void_cash_*`) es solo admin, con motivo; anular un pasaje revierte las dos puntas.
 - `cash_entries` trae `kind` (`deposit`, `balance`, `full`, `payment`, `counter`, `filament`) para el cobrado por tipo × medio. `cash_open_orders()` alimenta "Señas que quedan" (cobrado en pedidos sin entregar) y "Saldos por cobrar".
 - Al reemplazar las funciones `register_cash_*` hay que escribir a mano `perform public._require_session(p_operator);` justo después del `begin` (la migración del pase se la inyectó a las anteriores).
-- Migraciones `20261214135401_cash_register.sql` y `20261215120000_cash_by_method.sql` (esta última **todavía sin aplicar** en la base); chequeos con rollback en `supabase/checks/cash_checks.sql` (migración original, ya no se puede volver a correr) y `supabase/checks/cash_method_checks.sql` (se manda después del texto de la migración, en una sola llamada). Spec: `docs/superpowers/specs/2026-12-15-caja-por-medio-design.md`.
+- Migraciones `20261214135401_cash_register.sql` y `20261215130002_cash_by_method.sql` (esta última aplicada el 2026-12-15); chequeos con rollback en `supabase/checks/cash_checks.sql` (migración original, ya no se puede volver a correr) y `supabase/checks/cash_method_checks.sql` (se manda después del texto de la migración, en una sola llamada). Spec: `docs/superpowers/specs/2026-12-15-caja-por-medio-design.md`.
 
 ## Pase de operador (PIN verificado en la base)
 
@@ -89,6 +89,8 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Se descartó Convertio (Potrace es monocromo) e imagetracerjs.
 
 ## Pendientes
+
+- Caja: pagos de filamento `mixed` (migración `20261112190847`) caen en "Otros" y no suman a ninguna cuenta; si se usan, `cash_entries` tiene que repartir efectivo y transferencia. `cash_open_orders.paid` ignora devoluciones vinculadas al pedido.
 
 - Probar Imagen a SVG con logos reales (letras finas, degradés).
 - Llavero y vaso: alcanza con que se puedan descargar; no hace falta panel de guardado por ahora.
