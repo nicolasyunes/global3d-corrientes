@@ -17,6 +17,8 @@ const h = vi.hoisted(() => {
       is: (...a: unknown[]) => (filters.push(['is', ...a]), q),
       not: (...a: unknown[]) => (filters.push(['not', ...a]), q),
       order: () => q,
+      eq: (...a: unknown[]) => (filters.push(['eq', ...a]), q),
+      limit: () => q,
       range: () => q,
       then: (resolve: (v: unknown) => void) => resolve(resolveWith()),
     }
@@ -46,10 +48,12 @@ const h = vi.hoisted(() => {
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: h.rpc, from: h.from } }))
 
 import {
+  getAllExpected,
   getCashExpected,
   listCashCounts,
   listCashEntries,
-  listUnpaidDeliveries,
+  listLastCounts,
+  listOpenOrders,
   registerCashCount,
   registerCashMovement,
   voidCashCount,
@@ -87,7 +91,7 @@ describe('cash.api', () => {
     expect(out[0].amount).toBe(1500)
   })
 
-  it('getCashExpected devuelve la primera fila con números', async () => {
+  it('getCashExpected pide el medio y devuelve la primera fila con números', async () => {
     h.rpcData.cash_expected = [
       {
         expected: '1900',
@@ -97,13 +101,33 @@ describe('cash.api', () => {
         cash_out: '100',
       },
     ]
-    expect(await getCashExpected()).toEqual({
+    expect(await getCashExpected('transfer')).toEqual({
       expected: 1900,
       base: 1000,
       since: '2026-11-19T09:00:00Z',
       cash_in: 1000,
       cash_out: 100,
     })
+    expect(h.rpcCalls[0]).toEqual({
+      fn: 'cash_expected',
+      args: { p_method: 'transfer' },
+    })
+  })
+
+  it('getAllExpected pide una vez cada cuenta', async () => {
+    h.rpcData.cash_expected = [
+      { expected: '10', base: '0', since: null, cash_in: '10', cash_out: '0' },
+    ]
+    const out = await getAllExpected()
+    expect(h.rpcCalls.map((c) => c.args.p_method)).toEqual([
+      'cash',
+      'transfer',
+      'mercadopago',
+      'uala',
+      'brubank',
+    ])
+    expect(out.uala.expected).toBe(10)
+    expect(out.cash.since).toBeNull()
   })
 
   it('listCashCounts convierte montos', async () => {
@@ -111,6 +135,7 @@ describe('cash.api', () => {
       {
         id: 'c1',
         at: 'x',
+        method: 'transfer',
         counted: '900',
         expected: '1000',
         difference: '-100',
@@ -125,38 +150,58 @@ describe('cash.api', () => {
     expect([c.counted, c.expected, c.difference, c.expected_now]).toEqual([
       900, 1000, -100, 1000,
     ])
+    expect(c.method).toBe('transfer')
   })
 
-  it('listUnpaidDeliveries deja solo entregas con saldo', async () => {
-    h.tableData.sales = [
+  it('listLastCounts trae el último corte no anulado de cada cuenta', async () => {
+    h.tableData.cash_counts = [
       {
-        sold_at: '2026-11-19T10:00:00Z',
-        order_id: 'o1',
-        orders: { id: 'o1', title: 'Trofeos', pending_balance: 5000 },
-      },
-      {
-        sold_at: '2026-11-19T11:00:00Z',
-        order_id: 'o2',
-        orders: { id: 'o2', title: 'Vasos', pending_balance: 0 },
-      },
-      {
-        sold_at: '2026-11-19T12:00:00Z',
-        order_id: 'o3',
-        orders: { id: 'o3', title: null, pending_balance: null },
+        id: 'c1',
+        at: '2026-11-19T09:00:00Z',
+        method: 'cash',
+        counted: '900',
+        expected: '1000',
+        difference: '-100',
+        note: null,
+        operator_id: null,
+        voided_at: null,
+        void_reason: null,
       },
     ]
-    const out = await listUnpaidDeliveries(FROM, TO)
-    expect(out).toEqual([
+    const out = await listLastCounts()
+    const calls = h.fromCalls.filter((c) => c.table === 'cash_counts')
+    expect(calls).toHaveLength(5)
+    expect(calls[1].filters).toContainEqual(['eq', 'method', 'transfer'])
+    expect(calls[0].filters).toContainEqual(['is', 'voided_at', null])
+    expect(out.cash?.counted).toBe(900)
+    expect(out.cash?.expected_now).toBe(1000)
+  })
+
+  it('listLastCounts deja null una cuenta sin cortes', async () => {
+    const out = await listLastCounts()
+    expect(out.brubank).toBeNull()
+  })
+
+  it('listOpenOrders pasa a número y a camelCase', async () => {
+    h.rpcData.cash_open_orders = [
+      {
+        order_id: 'o1',
+        title: 'Trofeos',
+        status: 'in_queue',
+        paid: '5000.00',
+        pending_balance: '2500.00',
+      },
+    ]
+    expect(await listOpenOrders()).toEqual([
       {
         orderId: 'o1',
         title: 'Trofeos',
-        balance: 5000,
-        at: '2026-11-19T10:00:00Z',
+        status: 'in_queue',
+        paid: 5000,
+        pendingBalance: 2500,
       },
     ])
-    const q = h.fromCalls.find((c) => c.table === 'sales')!
-    expect(q.filters).toContainEqual(['not', 'order_id', 'is', null])
-    expect(q.filters).toContainEqual(['is', 'voided_at', null])
+    expect(h.rpcCalls[0].fn).toBe('cash_open_orders')
   })
 
   it('registerCashMovement manda los parámetros de la función', async () => {
@@ -168,6 +213,8 @@ describe('cash.api', () => {
       reason: 'seña',
       order_id: 'o1',
       sale_id: null,
+      method: 'cash',
+      to_method: null,
       operator_id: 'op1',
       voided_at: null,
       void_reason: null,
@@ -185,15 +232,51 @@ describe('cash.api', () => {
         p_operator: 'op1',
         p_order: 'o1',
         p_sale: null,
+        p_method: 'cash',
+        p_to_method: null,
       },
     })
     expect(m.amount).toBe(300)
+  })
+
+  it('registerCashMovement manda el medio y el destino de un pasaje', async () => {
+    h.rpcData.register_cash_movement = {
+      id: 'm2',
+      at: 'x',
+      kind: 'transfer',
+      amount: '300',
+      reason: 'pasaje',
+      order_id: null,
+      sale_id: null,
+      method: 'transfer',
+      to_method: 'mercadopago',
+      operator_id: 'op1',
+      voided_at: null,
+      void_reason: null,
+    }
+    const m = await registerCashMovement(
+      {
+        kind: 'transfer',
+        amount: 300,
+        reason: 'pasaje',
+        method: 'transfer',
+        toMethod: 'mercadopago',
+      },
+      'op1',
+    )
+    expect(h.rpcCalls[0].args).toMatchObject({
+      p_kind: 'transfer',
+      p_method: 'transfer',
+      p_to_method: 'mercadopago',
+    })
+    expect(m.to_method).toBe('mercadopago')
   })
 
   it('registerCashCount devuelve el corte con expected_now = expected', async () => {
     h.rpcData.register_cash_count = {
       id: 'c1',
       at: 'x',
+      method: 'cash',
       counted: '900',
       expected: '1000',
       difference: '-100',
@@ -207,8 +290,27 @@ describe('cash.api', () => {
       p_counted: 900,
       p_operator: 'op1',
       p_note: null,
+      p_method: 'cash',
     })
     expect(c.expected_now).toBe(1000)
+  })
+
+  it('registerCashCount manda el medio del corte', async () => {
+    h.rpcData.register_cash_count = {
+      id: 'c2',
+      at: 'x',
+      method: 'uala',
+      counted: '50',
+      expected: '50',
+      difference: '0',
+      note: null,
+      operator_id: 'op1',
+      voided_at: null,
+      void_reason: null,
+    }
+    const c = await registerCashCount(50, 'op1', 'x', 'uala')
+    expect(h.rpcCalls[0].args.p_method).toBe('uala')
+    expect(c.method).toBe('uala')
   })
 
   it('los errores de la base llegan con su mensaje', async () => {
