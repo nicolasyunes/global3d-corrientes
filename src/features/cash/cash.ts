@@ -2,13 +2,31 @@
 // las salidas de cash_movements y los cortes de cash_counts.
 
 export type CashSource = 'order_payment' | 'sale' | 'filament'
-export type MovementKind = 'expense' | 'withdrawal' | 'refund'
+export type EntryKind =
+  | 'deposit'
+  | 'balance'
+  | 'full'
+  | 'payment'
+  | 'counter'
+  | 'filament'
+export type MovementKind = 'expense' | 'withdrawal' | 'refund' | 'transfer'
+
+// Cuentas que se cuadran con un corte propio. 'other' no es una cuenta.
+export const ACCOUNT_METHODS = [
+  'cash',
+  'transfer',
+  'mercadopago',
+  'uala',
+  'brubank',
+] as const
+export type AccountMethod = (typeof ACCOUNT_METHODS)[number]
 
 export interface CashEntry {
   at: string
   source: CashSource
   ref_id: string
   order_id: string | null
+  kind: EntryKind
   label: string
   method: string | null
   amount: number
@@ -23,6 +41,8 @@ export interface CashMovement {
   reason: string
   order_id: string | null
   sale_id: string | null
+  method: AccountMethod
+  to_method: AccountMethod | null
   operator_id: string | null
   voided_at: string | null
   void_reason: string | null
@@ -31,6 +51,7 @@ export interface CashMovement {
 export interface CashCount {
   id: string
   at: string
+  method: AccountMethod
   counted: number
   expected: number
   difference: number
@@ -54,6 +75,7 @@ export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
   expense: 'Gasto',
   withdrawal: 'Retiro',
   refund: 'Devolución',
+  transfer: 'Pasaje entre cuentas',
 }
 
 export const METHOD_BUCKETS = [
@@ -150,4 +172,125 @@ export function countChanged(c: CashCount): boolean {
 
 export function entryHref(e: CashEntry): string | null {
   return e.order_id ? `/admin/orders/${e.order_id}` : null
+}
+
+export function accountLabel(m: string | null): string {
+  return METHOD_BUCKETS.find((b) => b.key === m)?.label ?? 'Otros'
+}
+
+export function formatHour(iso: string, withDate: boolean): string {
+  const d = new Date(iso)
+  const t = d.toLocaleTimeString('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return withDate
+    ? `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} ${t}`
+    : t
+}
+
+export type MethodAmounts = Record<MethodBucket, number>
+
+const zeroAmounts = (): MethodAmounts => ({
+  cash: 0,
+  transfer: 0,
+  mercadopago: 0,
+  uala: 0,
+  brubank: 0,
+  other: 0,
+})
+
+export const ENTRY_KIND_ROWS = [
+  { key: 'deposit', label: 'Seña' },
+  { key: 'balance', label: 'Saldo' },
+  { key: 'full', label: 'Pago total' },
+  { key: 'payment', label: 'Cobro sin tipo' },
+  { key: 'counter', label: 'Mostrador' },
+  { key: 'filament', label: 'Filamento' },
+] as const satisfies readonly { key: EntryKind; label: string }[]
+
+export interface BreakdownRow {
+  key: EntryKind
+  label: string
+  byMethod: MethodAmounts
+  total: number
+}
+
+// Cobrado del período: tipo (seña, saldo, mostrador…) × medio, con totales.
+export function breakdownByKind(entries: readonly CashEntry[]) {
+  const rows: BreakdownRow[] = ENTRY_KIND_ROWS.map((k) => ({
+    key: k.key,
+    label: k.label,
+    byMethod: zeroAmounts(),
+    total: 0,
+  }))
+  const fallback = rows.find((r) => r.key === 'payment')!
+  const totals = zeroAmounts()
+  let total = 0
+  for (const e of entries) {
+    const row = rows.find((r) => r.key === e.kind) ?? fallback
+    const b = bucketOf(e.method)
+    row.byMethod[b] += e.amount
+    row.total += e.amount
+    totals[b] += e.amount
+    total += e.amount
+  }
+  return {
+    rows: rows.filter((r) => r.key !== 'payment' || r.total !== 0),
+    totals,
+    total,
+  }
+}
+
+// Salidas por medio. Los pasajes entre cuentas no son salidas: mueven plata.
+export function outflowsByMethod(ms: readonly CashMovement[]): MethodAmounts {
+  const out = zeroAmounts()
+  for (const m of ms) {
+    if (m.voided_at || m.kind === 'transfer') continue
+    out[bucketOf(m.method)] += m.amount
+  }
+  return out
+}
+
+export interface OpenOrder {
+  orderId: string
+  title: string
+  status: string
+  paid: number
+  pendingBalance: number
+}
+
+// Señas que quedan (cobrado en pedidos sin entregar) y saldos por cobrar.
+export function splitOpenOrders(rows: readonly OpenOrder[]) {
+  const deposits = rows.filter(
+    (o) => o.status !== 'delivered' && o.status !== 'cancelled' && o.paid > 0,
+  )
+  const balances = rows.filter(
+    (o) => o.status !== 'cancelled' && o.pendingBalance > 0,
+  )
+  return {
+    deposits,
+    balances,
+    depositsTotal: deposits.reduce((s, o) => s + o.paid, 0),
+    balancesTotal: balances.reduce((s, o) => s + o.pendingBalance, 0),
+  }
+}
+
+// Un pasaje aparece tanto en la cuenta de origen como en la de destino.
+export function filterTimeline(
+  rows: readonly TimelineRow[],
+  method: AccountMethod | 'all',
+): TimelineRow[] {
+  if (method === 'all') return [...rows]
+  return rows.filter((r) => {
+    if (r.type === 'entry') return bucketOf(r.entry.method) === method
+    if (r.type === 'count') return r.count.method === method
+    return r.movement.method === method || r.movement.to_method === method
+  })
+}
+
+export function routeLabel(m: CashMovement): string {
+  return m.kind === 'transfer'
+    ? `${accountLabel(m.method)} → ${accountLabel(m.to_method)}`
+    : `de ${accountLabel(m.method)}`
 }
