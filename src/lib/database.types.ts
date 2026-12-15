@@ -1352,7 +1352,9 @@ export type Database = {
         Row: {
           id: string
           at: string
-          kind: 'expense' | 'withdrawal' | 'refund'
+          kind: 'expense' | 'withdrawal' | 'refund' | 'transfer'
+          method: string
+          to_method: string | null
           amount: number
           reason: string
           order_id: string | null
@@ -1366,7 +1368,9 @@ export type Database = {
         Insert: {
           id?: string
           at?: string
-          kind: 'expense' | 'withdrawal' | 'refund'
+          kind: 'expense' | 'withdrawal' | 'refund' | 'transfer'
+          method?: string
+          to_method?: string | null
           amount: number
           reason: string
           order_id?: string | null
@@ -1380,7 +1384,9 @@ export type Database = {
         Update: {
           id?: string
           at?: string
-          kind?: 'expense' | 'withdrawal' | 'refund'
+          kind?: 'expense' | 'withdrawal' | 'refund' | 'transfer'
+          method?: string
+          to_method?: string | null
           amount?: number
           reason?: string
           order_id?: string | null
@@ -1426,6 +1432,7 @@ export type Database = {
         Row: {
           id: string
           at: string
+          method: string
           counted: number
           expected: number
           difference: number | null
@@ -1439,6 +1446,7 @@ export type Database = {
         Insert: {
           id?: string
           at?: string
+          method?: string
           counted: number
           expected: number
           note?: string | null
@@ -1451,6 +1459,7 @@ export type Database = {
         Update: {
           id?: string
           at?: string
+          method?: string
           counted?: number
           expected?: number
           note?: string | null
@@ -2041,6 +2050,7 @@ export type Database = {
           source: string
           ref_id: string
           order_id: string | null
+          kind: string
           label: string
           method: string | null
           amount: number
@@ -2048,7 +2058,7 @@ export type Database = {
         }[]
       }
       cash_expected: {
-        Args: { p_at?: string | null }
+        Args: { p_at?: string | null; p_method?: string }
         Returns: {
           expected: number
           base: number
@@ -2062,6 +2072,7 @@ export type Database = {
         Returns: {
           id: string
           at: string
+          method: string
           counted: number
           expected: number
           difference: number
@@ -2080,6 +2091,8 @@ export type Database = {
           p_operator: string
           p_order?: string
           p_sale?: string
+          p_method?: string
+          p_to_method?: string
         }
         Returns: Database['public']['Tables']['cash_movements']['Row']
       }
@@ -2088,8 +2101,23 @@ export type Database = {
         Returns: Database['public']['Tables']['cash_movements']['Row']
       }
       register_cash_count: {
-        Args: { p_counted: number; p_operator: string; p_note?: string }
+        Args: {
+          p_counted: number
+          p_operator: string
+          p_note?: string
+          p_method?: string
+        }
         Returns: Database['public']['Tables']['cash_counts']['Row']
+      }
+      cash_open_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          order_id: string
+          title: string
+          status: string
+          paid: number
+          pending_balance: number
+        }[]
       }
       void_cash_count: {
         Args: { p_id: string; p_operator: string; p_reason: string }
