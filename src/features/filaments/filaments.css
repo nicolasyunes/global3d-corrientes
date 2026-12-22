@@ -9,6 +9,8 @@
   --fl-low: #b45309;
   --fl-in: #1f6b3f;
   display: grid;
+  /* Sin esto, una fila de pestañas ancha estira toda la página en el celular. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .fl .num,
@@ -177,6 +179,16 @@
 }
 .fl-seg--view button {
   font-weight: 800;
+}
+/* Cuatro pestañas no entran en una fila de celular: van en dos. */
+@media (max-width: 560px) {
+  .fl-seg--view {
+    flex-wrap: wrap;
+  }
+  .fl-seg--view button {
+    flex: 1 1 40%;
+    justify-content: center;
+  }
 }
 .fl-rainbow {
   width: 13px;

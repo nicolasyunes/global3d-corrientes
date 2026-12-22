@@ -77,6 +77,27 @@ create trigger trg_fill_task_grams
   before insert on public.order_production_tasks
   for each row execute function public.fill_task_grams();
 
+-- Cargar un peso no es avanzar el pedido: sin esto, el recálculo de etapa
+-- devolvería a "Nuevo" un pedido puesto "En cola".
+create or replace function public.trg_task_recompute_stage()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    perform public.recompute_order_stage(old.order_id);
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and new.grams is distinct from old.grams then
+    return new;
+  end if;
+  perform public.recompute_order_stage(new.order_id);
+  return new;
+end;
+$$;
+
 -- Guarda el peso de una pieza y lo aplica a las iguales que faltan imprimir.
 -- p_grams null borra el peso.
 create or replace function public.set_piece_grams(

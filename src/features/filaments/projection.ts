@@ -112,6 +112,10 @@ export function colorName(text: string | null | undefined): string {
   )
 }
 
+// Free text is typed any way ("gris"); it reads as a color name.
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1)
+
 const SPECIAL_FINISHES = [
   'Silk',
   'Fluo',
@@ -172,7 +176,8 @@ export function gramsWithMargin(
   grams: number,
   marginPct: number,
 ): number {
-  return units * grams * (1 + marginPct / 100)
+  // Rounded to 0.1 g so float noise never asks for an extra spool.
+  return Math.round((units * grams * (100 + marginPct)) / 10) / 10
 }
 
 function weightGroups(pieces: readonly PendingPiece[]): WeightGroup[] {
@@ -252,7 +257,7 @@ export function project(
           ? 'Para pintar'
           : kind === 'none'
             ? 'Sin color'
-            : (chosen?.name ?? pool[0]?.name ?? piece.color!.trim())
+            : (chosen?.name ?? pool[0]?.name ?? capitalize(piece.color!.trim()))
       const entries = pool
         .map((s) => s.entry)
         .sort(
@@ -301,7 +306,7 @@ export function project(
 
   const demands = [...groups.values()].map((g): Demand => {
     g.pieces.sort(byPriority)
-    const need = Math.ceil(g.needGrams)
+    const need = Math.ceil(Math.round(g.needGrams * 10) / 10)
     let toBuy = 0
     let runsOut: string | null = null
     if (g.kind === 'color') {

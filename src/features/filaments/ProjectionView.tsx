@@ -148,6 +148,7 @@ export default function ProjectionView({
   const [settings, setSettings] = useState<Settings>(readSettings)
   const [open, setOpen] = useState<string | null>(null)
   const [list, setList] = useState<string | null>(null)
+  const [weightsOpen, setWeightsOpen] = useState(true)
 
   const load = useCallback(async () => {
     try {
@@ -208,7 +209,10 @@ export default function ProjectionView({
       await work()
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar.')
+      const message = err instanceof Error ? err.message : 'No se pudo guardar.'
+      setError(message)
+      // The banner is at the top; the field being saved may be far below.
+      onNotice(message)
     }
   }
 
@@ -354,7 +358,11 @@ export default function ProjectionView({
       )}
 
       {missing.length > 0 && (
-        <details className="pj-card" open={projection.needGrams === 0}>
+        <details
+          className="pj-card"
+          open={weightsOpen}
+          onToggle={(e) => setWeightsOpen(e.currentTarget.open)}
+        >
           <summary>
             <strong>Faltan pesos ({missing.length})</strong>
             <span>

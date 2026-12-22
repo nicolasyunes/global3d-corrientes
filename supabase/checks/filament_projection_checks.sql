@@ -40,11 +40,14 @@ begin
   values (v_order, v_item, 'Cabeza', 'Rojo de prueba', 10, v_red)
   returning id into v_task;
 
-  -- El peso se recuerda y alcanza a la pieza.
+  -- El peso se recuerda y alcanza a la pieza, sin tocar la etapa.
+  update public.orders set status = 'in_queue' where id = v_order;
   select public.set_piece_grams(v_task, 25, null) into v_n;
   assert v_n = 1, format('piezas pesadas: %s', v_n);
   select grams into v_grams from public.order_production_tasks where id = v_task;
   assert v_grams = 25, 'gramos en la pieza';
+  assert (select status from public.orders where id = v_order) = 'in_queue',
+    'cargar el peso no cambia la etapa';
 
   -- Una pieza nueva del mismo producto y nombre lo toma sola.
   insert into public.order_production_tasks

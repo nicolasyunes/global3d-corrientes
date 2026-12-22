@@ -1,7 +1,9 @@
 import { supabase } from '@/lib/supabase'
 import type { PendingPiece } from './projection'
 
-const CLOSED = '(delivered,cancelled)'
+// Once an order reaches post-processing its printing is over, even if some
+// piece was never ticked.
+const PRINTED = '(post_processing,finished,delivered,cancelled)'
 
 interface PieceRaw {
   id: string
@@ -31,7 +33,7 @@ export async function listPendingPieces(): Promise<PendingPiece[]> {
       '*, orders!inner(due_date, status, urgent, waiting_reason, customers(name)), order_items(description)',
     )
     .neq('status', 'done')
-    .not('orders.status', 'in', CLOSED)
+    .not('orders.status', 'in', PRINTED)
   if (error) throw new Error(error.message)
   return ((data ?? []) as unknown as PieceRaw[])
     .filter((row) => row.orders)
@@ -74,7 +76,7 @@ export async function listOrdersWithoutPieces(): Promise<UncountedOrder[]> {
     .select(
       'id, title, due_date, waiting_reason, customers(name), order_production_tasks(id)',
     )
-    .not('status', 'in', '(post_processing,finished,delivered,cancelled)')
+    .not('status', 'in', PRINTED)
     .order('due_date', { ascending: true })
   if (error) throw new Error(error.message)
   return ((data ?? []) as unknown as OrderRaw[])
