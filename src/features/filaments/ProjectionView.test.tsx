@@ -35,11 +35,11 @@ function piece(patch: Partial<PendingPiece>): PendingPiece {
 const notice = vi.fn()
 const stockChanged = vi.fn()
 
-async function renderView() {
+async function renderView(lines = designLines()) {
   render(
     <MemoryRouter>
       <ProjectionView
-        lines={designLines()}
+        lines={lines}
         operatorId="op-1"
         reloadKey={0}
         onStockChanged={stockChanged}
@@ -183,7 +183,8 @@ describe('ProjectionView', () => {
   it('ties free text to a catalog color only after confirming', async () => {
     api.listPendingPieces.mockResolvedValue([piece({ color: 'gris' })])
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    await renderView()
+    // Only the first brand: it has Gris Plomo and Gris Acero, no plain Gris.
+    await renderView(designLines().slice(0, 1))
     fireEvent.click(card('Gris'))
     const [option] = screen.getAllByRole('button', { name: /^Usar Gris/ })
     await act(async () => {
