@@ -208,8 +208,12 @@ export default function ProjectionView({
       onStockChanged()
     })
 
-  const use = (d: Demand, colorId: string, name: string) =>
-    run(async () => {
+  // Changes the color of several orders at once, so it asks first.
+  async function assign(d: Demand, colorId: string, name: string) {
+    const what =
+      d.pieces.length === 1 ? 'la pieza' : `las ${d.pieces.length} piezas`
+    if (!window.confirm(`¿Pasar ${what} "${d.name}" a ${name}?`)) return
+    await run(async () => {
       await assignFilament(
         d.pieces.map((p) => p.id),
         colorId,
@@ -220,6 +224,7 @@ export default function ProjectionView({
       setOpen(null)
       await load()
     })
+  }
 
   async function copy() {
     const text = shoppingList(projection)
@@ -420,7 +425,7 @@ export default function ProjectionView({
                             key={s.colorId}
                             type="button"
                             className="fl-btn fl-btn--sm"
-                            onClick={() => use(d, s.colorId, s.name)}
+                            onClick={() => void assign(d, s.colorId, s.name)}
                           >
                             <Dot swatch={s.swatch} />
                             Usar {s.name} · {s.line} ({s.spools} bob.)

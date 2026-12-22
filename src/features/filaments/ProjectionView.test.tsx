@@ -180,6 +180,30 @@ describe('ProjectionView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Falta aplicar')
   })
 
+  it('ties free text to a catalog color only after confirming', async () => {
+    api.listPendingPieces.mockResolvedValue([piece({ color: 'gris' })])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await renderView()
+    fireEvent.click(card('Gris'))
+    const [option] = screen.getAllByRole('button', { name: /^Usar Gris/ })
+    await act(async () => {
+      fireEvent.click(option)
+    })
+    expect(api.assignFilament).not.toHaveBeenCalled()
+
+    confirm.mockReturnValue(true)
+    await act(async () => {
+      fireEvent.click(option)
+    })
+    expect(api.assignFilament).toHaveBeenCalledWith(
+      ['p1'],
+      expect.any(String),
+      expect.stringMatching(/^Gris /),
+      'op-1',
+    )
+    confirm.mockRestore()
+  })
+
   it('copies the shopping list', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
