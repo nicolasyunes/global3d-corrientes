@@ -215,6 +215,8 @@ export type Database = {
           position: number
           created_at: string
           updated_at: string
+          open_grams: number
+          open_checked_at: string | null
         }
         Insert: {
           id?: string
@@ -230,6 +232,8 @@ export type Database = {
           position?: number
           created_at?: string
           updated_at?: string
+          open_grams?: number
+          open_checked_at?: string | null
         }
         Update: {
           id?: string
@@ -245,6 +249,8 @@ export type Database = {
           position?: number
           created_at?: string
           updated_at?: string
+          open_grams?: number
+          open_checked_at?: string | null
         }
         Relationships: [
           {
@@ -805,6 +811,7 @@ export type Database = {
           created_at: string
           updated_at: string
           filament_color_id: string | null
+          grams: number | null
         }
         Insert: {
           id?: string
@@ -821,6 +828,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           filament_color_id?: string | null
+          grams?: number | null
         }
         Update: {
           id?: string
@@ -837,6 +845,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           filament_color_id?: string | null
+          grams?: number | null
         }
         Relationships: [
           {
@@ -1126,6 +1135,30 @@ export type Database = {
           ml_surcharge?: number
           updated_by?: string | null
           created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      piece_weights: {
+        Row: {
+          item_key: string
+          label_key: string
+          grams: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          item_key: string
+          label_key: string
+          grams: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          item_key?: string
+          label_key?: string
+          grams?: number
+          updated_by?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1825,6 +1858,22 @@ export type Database = {
           p_refill: boolean
         }
         Returns: Database['public']['Tables']['filament_sales']['Row']
+      }
+      set_piece_grams: {
+        Args: {
+          p_grams: number | null
+          p_operator: string | null
+          p_task: string
+        }
+        Returns: number
+      }
+      set_open_filament: {
+        Args: {
+          p_color: string
+          p_grams: number
+          p_operator: string | null
+        }
+        Returns: Database['public']['Tables']['filament_colors']['Row']
       }
       take_filament: {
         Args: {
