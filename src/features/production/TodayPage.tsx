@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '@/components/Icon'
 import { useToast } from '@/components/useToast'
+import ShortageAlert from '@/features/filaments/ShortageAlert'
 import { listNotices } from '@/features/notices/notices.api'
 import { visibleNotices, type Notice } from '@/features/notices/notices'
 import { useOperator } from '@/features/operators/operator-context'
@@ -305,6 +306,8 @@ export default function TodayPage() {
           {error}
         </p>
       )}
+
+      <ShortageAlert />
 
       <div className="td-cols">
         <section className="td-col" aria-label="Atender">

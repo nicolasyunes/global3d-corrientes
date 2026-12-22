@@ -77,6 +77,7 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Vista **Proyección** en Filamentos (`/admin/filamentos?vista=proyeccion`): por color, cuánto falta imprimir según los pedidos abiertos, cuánto hay (bobinas enteras + abiertas) y cuántas comprar. La cuenta es pura (`projection.ts`).
 - Gramos **por unidad** en `order_production_tasks.grams`, recordados en `piece_weights` por (texto del ítem, nombre de pieza); una pieza nueva los toma sola. Se cargan con la RPC `set_piece_grams`.
 - Bobinas abiertas en `filament_colors.open_grams`: "A producción" suma 1000 g, cada unidad impresa resta sus gramos (disparadores), y se corrige con `set_open_filament`.
+- El peso también se carga en el detalle del pedido (campo "g" de cada pieza) y "Hoy" avisa los colores que faltan (`ShortageAlert.tsx`).
 - Color escrito a mano = PLA de ese nombre, sumando marcas. Los pedidos en posproceso o terminados ya no suman demanda.
 - Migración `20261222180000_filament_projection.sql`; pruebas en `supabase/checks/filament_projection_checks.sql`.
 

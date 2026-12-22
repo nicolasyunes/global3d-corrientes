@@ -94,3 +94,52 @@ describe('PieceRow inline editing', () => {
     expect(onCycle).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('PieceRow weight', () => {
+  function renderWeight(grams: number | null | undefined) {
+    const onWeigh = vi.fn()
+    render(
+      <ul>
+        <PieceRow
+          piece={{ ...piece, grams: grams as number | null }}
+          busy={false}
+          usedColors={[]}
+          onCycle={vi.fn()}
+          onIncrement={vi.fn()}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+          onWeigh={onWeigh}
+        />
+      </ul>,
+    )
+    const input = screen.queryByRole('textbox', { name: /Gramos por unidad/ })
+    return { onWeigh, input }
+  }
+
+  const type = (input: HTMLElement, value: string) => {
+    fireEvent.change(input, { target: { value } })
+    fireEvent.blur(input)
+  }
+
+  it('saves the weight of one unit, with a decimal comma', () => {
+    const { onWeigh, input } = renderWeight(null)
+    type(input!, '12,5')
+    expect(onWeigh).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p1' }),
+      12.5,
+    )
+  })
+
+  it('clears it when the box is emptied and ignores garbage', () => {
+    const { onWeigh, input } = renderWeight(20)
+    type(input!, 'x')
+    expect(onWeigh).not.toHaveBeenCalled()
+    expect(input).toHaveValue('20')
+    type(input!, '')
+    expect(onWeigh).toHaveBeenCalledWith(expect.anything(), null)
+  })
+
+  it('is hidden until the database has the column', () => {
+    expect(renderWeight(undefined).input).toBeNull()
+  })
+})

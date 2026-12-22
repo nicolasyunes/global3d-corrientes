@@ -27,33 +27,13 @@ import {
   setPieceGrams,
   type UncountedOrder,
 } from './projection.api'
+import {
+  parseGrams,
+  readSettings,
+  saveSettings,
+  type ProjectionSettings,
+} from './projectionSettings'
 import './projection.css'
-
-const SETTINGS_KEY = 'g3d.projection'
-const DEFAULT_MARGIN = 10
-
-interface Settings {
-  margin: string
-  waiting: boolean
-}
-
-function readSettings(): Settings {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
-    return {
-      margin: String(saved.margin ?? DEFAULT_MARGIN),
-      waiting: saved.waiting === true,
-    }
-  } catch {
-    return { margin: String(DEFAULT_MARGIN), waiting: false }
-  }
-}
-
-// "12,5" → 12.5; empty or garbage → null.
-function parseGrams(text: string): number | null {
-  const n = Number(text.trim().replace(',', '.'))
-  return text.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null
-}
 
 // A small "number + Guardar" form. Keeps what is typed until the saved value
 // changes.
@@ -145,7 +125,7 @@ export default function ProjectionView({
   const [pieces, setPieces] = useState<PendingPiece[] | null>(null)
   const [uncounted, setUncounted] = useState<UncountedOrder[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [settings, setSettings] = useState<Settings>(readSettings)
+  const [settings, setSettings] = useState<ProjectionSettings>(readSettings)
   const [open, setOpen] = useState<string | null>(null)
   const [list, setList] = useState<string | null>(null)
   const [weightsOpen, setWeightsOpen] = useState(true)
@@ -170,15 +150,11 @@ export default function ProjectionView({
     void load()
   }, [load, reloadKey])
 
-  function change(patch: Partial<Settings>) {
+  function change(patch: Partial<ProjectionSettings>) {
     const next = { ...settings, ...patch }
     setSettings(next)
     setList(null)
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
-    } catch {
-      /* preferencia opcional */
-    }
+    saveSettings(next)
   }
 
   const marginPct = parseGrams(settings.margin) ?? 0

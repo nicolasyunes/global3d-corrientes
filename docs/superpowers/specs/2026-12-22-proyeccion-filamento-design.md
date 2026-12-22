@@ -38,6 +38,9 @@ semanal. Las piezas de cada pedido tienen color, cantidad pedida y cantidad hech
 Vista **Proyección** en Filamentos: resumen, un renglón por color, detalle con pedidos,
 carga de pesos y gramos abiertos, y "Copiar lista de compra".
 
+Además: cada pieza del detalle del pedido tiene su campo de peso, y "Hoy" muestra un
+aviso cuando hay colores que no alcanzan.
+
 ## Límites conocidos
 - Las impresiones fallidas no descuentan; para eso están el margen y la corrección a mano.
 - Los pedidos sin piezas no se pueden calcular; la pantalla los avisa.

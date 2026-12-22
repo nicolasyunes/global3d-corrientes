@@ -2044,3 +2044,36 @@
 .opay__void {
   font-size: 0.75rem;
 }
+
+/* Peso de una unidad, para la proyección de filamento. */
+.prt__grams {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.prt__grams input {
+  width: 4.2em;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: right;
+}
+.prt__grams input:focus {
+  outline: none;
+  border-color: var(--color-orange);
+}
+@media (max-width: 560px) {
+  /* El nombre ocupa su línea; contador y peso van debajo. */
+  .prt__name {
+    flex-wrap: wrap;
+  }
+  .prt__name .prt__input {
+    flex-basis: 100%;
+  }
+}

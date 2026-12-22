@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import Icon from '@/components/Icon'
 import { useToast } from '@/components/useToast'
+import { setPieceGrams } from '@/features/filaments/projection.api'
 import { useOperator } from '@/features/operators/operator-context'
 import type { OrderItemRow } from '@/features/orders/orders.api'
 import type { PostFields } from '@/features/orders/stage'
@@ -295,6 +296,18 @@ export default function OrderPieces({
     }
   }
 
+  // The weight also applies to every equal piece, so read them all again.
+  const weigh = (piece: Piece, grams: number | null) =>
+    run(piece.id, async () => {
+      await setPieceGrams(piece.id, grams, operatorId)
+      setPieces(await listPieces(orderId))
+      showToast(
+        grams === null
+          ? `${piece.label}: peso borrado`
+          : `${piece.label}: ${grams} g por unidad`,
+      )
+    })
+
   async function add(group: Group, label: string, color: string, qty: number) {
     setBusyId(`add-${group.key}`)
     setError(null)
@@ -410,6 +423,7 @@ export default function OrderPieces({
                       onIncrement={increment}
                       onRemove={remove}
                       onEdit={edit}
+                      onWeigh={weigh}
                     />
                   ))}
                 </ul>

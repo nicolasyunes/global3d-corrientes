@@ -29,6 +29,7 @@ vi.mock('./production.api', () => ({
   setPieceStatus: mocks.setPieceStatus,
   incrementPiece: mocks.incrementPiece,
 }))
+vi.mock('@/features/filaments/ShortageAlert', () => ({ default: () => null }))
 vi.mock('./workshop.api', () => ({
   listWorkshopPieces: mocks.listWorkshopPieces,
 }))
