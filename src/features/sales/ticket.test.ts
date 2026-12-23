@@ -3,6 +3,7 @@ import {
   emptyTicket,
   freeLine,
   lineFromProduct,
+  withChannel,
   ticketErrors,
   ticketTotals,
   toPayload,
@@ -90,5 +91,29 @@ describe('ticket', () => {
     ])
     expect(p.discount).toBe(2780)
     expect(p.channel).toBe('local')
+  })
+})
+
+describe('precio del local', () => {
+  it('una venta en el local arranca con el precio del local', () => {
+    expect(lineFromProduct(vaso, 'local', 22400)).toMatchObject({
+      listUnitPrice: 22400,
+      unitPrice: '22400',
+    })
+  })
+
+  it('en otro canal usa el precio de lista', () => {
+    expect(lineFromProduct(vaso, 'whatsapp', 22400).unitPrice).toBe('24800')
+  })
+
+  it('al cambiar de canal reprecia solo lo que no se tocó a mano', () => {
+    const intacta = lineFromProduct(vaso, 'local', 22400)
+    const tocada = {
+      ...lineFromProduct(vaso, 'local', 22400),
+      unitPrice: '20.000',
+    }
+    const d = withChannel(draftWith([intacta, tocada]), 'whatsapp')
+    expect(d.channel).toBe('whatsapp')
+    expect(d.lines.map((l) => l.unitPrice)).toEqual(['24800', '20.000'])
   })
 })

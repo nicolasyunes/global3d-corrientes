@@ -11,6 +11,8 @@ export interface TicketLine {
   quantity: string
   listUnitPrice: number
   unitPrice: string
+  /** Precios del catálogo, para repreciar si cambia el canal. */
+  catalog?: { web: number; local: number }
 }
 export type DiscountMode = 'amount' | 'percent'
 export interface TicketDraft {
@@ -58,12 +60,21 @@ export function emptyTicket(): TicketDraft {
   }
 }
 
-export function lineFromProduct(p: {
-  id: string
-  name: string
-  base_price: number | null
-}): TicketLine {
-  const price = p.base_price ?? 0
+function catalogPrice(
+  catalog: { web: number; local: number },
+  channel: OriginChannel,
+): number {
+  return channel === 'local' ? catalog.local : catalog.web
+}
+
+export function lineFromProduct(
+  p: { id: string; name: string; base_price: number | null },
+  channel: OriginChannel = 'local',
+  localPrice?: number,
+): TicketLine {
+  const web = p.base_price ?? 0
+  const catalog = { web, local: localPrice || web }
+  const price = catalogPrice(catalog, channel)
   return {
     key: nextKey(),
     productId: p.id,
@@ -71,6 +82,23 @@ export function lineFromProduct(p: {
     quantity: '1',
     listUnitPrice: price,
     unitPrice: String(price),
+    catalog,
+  }
+}
+
+// Al cambiar el canal se reprecian las líneas del catálogo que nadie tocó.
+export function withChannel(
+  d: TicketDraft,
+  channel: OriginChannel,
+): TicketDraft {
+  return {
+    ...d,
+    channel,
+    lines: d.lines.map((l) => {
+      if (!l.catalog || l.unitPrice !== String(l.listUnitPrice)) return l
+      const price = catalogPrice(l.catalog, channel)
+      return { ...l, listUnitPrice: price, unitPrice: String(price) }
+    }),
   }
 }
 

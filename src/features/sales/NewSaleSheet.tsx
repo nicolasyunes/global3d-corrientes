@@ -10,6 +10,7 @@ import Icon from '@/components/Icon'
 import { useOperator } from '@/features/operators/operator-context'
 import { filterProducts } from '@/features/products/list'
 import { listProducts, type ProductRow } from '@/features/products/products.api'
+import { listProductPrices } from '@/features/mercadolibre/ml.api'
 import {
   ORIGIN_CHANNEL,
   ORIGIN_CHANNEL_LABELS,
@@ -34,6 +35,7 @@ import {
   emptyTicket,
   freeLine,
   lineFromProduct,
+  withChannel,
   ticketErrors,
   ticketTotals,
   toPayload,
@@ -84,6 +86,7 @@ export default function NewSaleSheet({
   const { current } = useOperator()
   const [products, setProducts] = useState<ProductRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [localPrices, setLocalPrices] = useState<Map<string, number>>(new Map())
   const [draft, setDraft] = useState<TicketDraft>(emptyTicket())
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
@@ -113,10 +116,14 @@ export default function NewSaleSheet({
     setSubmitError(null)
     let alive = true
     setLoading(true)
-    listProducts()
-      .then((rows) => {
-        if (alive)
-          setProducts(filterProducts(rows, { query: '', activeOnly: true }))
+    // Sin los precios del local se sigue con el de lista.
+    Promise.all([listProducts(), listProductPrices().catch(() => [])])
+      .then(([rows, prices]) => {
+        if (!alive) return
+        setLocalPrices(
+          new Map(prices.map((p) => [p.product_id, p.price_efectivo])),
+        )
+        setProducts(filterProducts(rows, { query: '', activeOnly: true }))
       })
       .catch(() => undefined) // free-text lines still work
       .finally(() => {
@@ -176,6 +183,10 @@ export default function NewSaleSheet({
     searchRef.current?.focus()
   }
 
+  function lineFor(p: ProductRow): TicketLine {
+    return lineFromProduct(p, draft.channel, localPrices.get(p.id))
+  }
+
   function onSearchKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -186,7 +197,7 @@ export default function NewSaleSheet({
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const pick = suggestions[highlight]
-      if (pick) addLine(lineFromProduct(pick))
+      if (pick) addLine(lineFor(pick))
       else if (query.trim()) addLine(freeLine(query))
     }
   }
@@ -310,11 +321,12 @@ export default function NewSaleSheet({
                         role="option"
                         aria-selected={i === highlight}
                         className="sale-suggest__opt"
-                        onClick={() => addLine(lineFromProduct(p))}
+                        onClick={() => addLine(lineFor(p))}
                       >
                         <span>{p.name}</span>
                         <span className="muted">
-                          {pesos(p.base_price)} · {p.stock_quantity} en stock
+                          {pesos(lineFor(p).listUnitPrice)} · {p.stock_quantity}{' '}
+                          en stock
                         </span>
                       </button>
                     </li>
@@ -463,7 +475,9 @@ export default function NewSaleSheet({
                   className="input"
                   value={draft.channel}
                   onChange={(e) =>
-                    patch({ channel: e.target.value as OriginChannel })
+                    setDraft((d) =>
+                      withChannel(d, e.target.value as OriginChannel),
+                    )
                   }
                 >
                   {ORIGIN_CHANNEL.map((c) => (
