@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/Icon'
+import { parseGrams } from '@/features/filaments/projectionSettings'
 import { useOperator } from '@/features/operators/operator-context'
 import FilamentPicker, {
   filamentLabel,
@@ -39,6 +40,8 @@ interface PieceRowProps {
   onRemove: (piece: Piece) => void
   // Every field is edited in place and saved on its own.
   onEdit: (piece: Piece, edit: PieceEdit) => Promise<boolean>
+  // Grams of one unit; null clears it.
+  onWeigh?: (piece: Piece, grams: number | null) => void
 }
 
 // One piece of an item, edited inline: tap the circle to move its state, type
@@ -51,10 +54,14 @@ export default function PieceRow({
   onIncrement,
   onRemove,
   onEdit,
+  onWeigh,
 }: PieceRowProps) {
   const { byId } = useOperator()
   const [name, setName] = useState(piece.label)
   const [color, setColor] = useState(piece.color ?? '')
+  const savedWeight =
+    piece.grams == null ? '' : String(Number(piece.grams)).replace('.', ',')
+  const [weight, setWeight] = useState(savedWeight)
   const [colorOpen, setColorOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const lines = useFilamentLines()
@@ -64,6 +71,7 @@ export default function PieceRow({
   // Follow the saved row (another person or the list may change it).
   useEffect(() => setName(piece.label), [piece.label])
   useEffect(() => setColor(piece.color ?? ''), [piece.color])
+  useEffect(() => setWeight(savedWeight), [savedWeight])
 
   const status = piece.status as PieceStatus
   const who = byId(piece.updated_by)
@@ -83,6 +91,14 @@ export default function PieceRow({
     const next = name.trim()
     if (!next) return setName(piece.label)
     if (next !== piece.label) void save({ label: next })
+  }
+
+  function commitWeight() {
+    if (weight === savedWeight) return
+    const next = parseGrams(weight)
+    // Garbage goes back to what was saved; an empty box clears the weight.
+    if (next === null && weight.trim() !== '') return setWeight(savedWeight)
+    onWeigh?.(piece, next || null)
   }
 
   function closeColor() {
@@ -161,6 +177,23 @@ export default function PieceRow({
               </button>
             )}
           </span>
+        )}
+        {/* Undefined until the database has the column. */}
+        {onWeigh && piece.grams !== undefined && (
+          <label className="prt__grams" title="Gramos de una unidad">
+            <input
+              aria-label={`Gramos por unidad de ${piece.label}`}
+              inputMode="decimal"
+              placeholder="peso"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              onBlur={commitWeight}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
+            />
+            g
+          </label>
         )}
       </div>
       <div className="prt__color" ref={popRef}>

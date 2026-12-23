@@ -40,6 +40,8 @@ export function designLines(): FilamentLine[] {
         stock_refill: stockRefill,
         spool_available: spool,
         min_stock: 1,
+        open_grams: 0,
+        open_checked_at: null,
         position: j,
         created_at: '',
         updated_at: '',

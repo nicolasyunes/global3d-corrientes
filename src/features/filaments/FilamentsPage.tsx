@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Icon from '@/components/Icon'
 import { useToast } from '@/components/useToast'
 import { useOperator } from '@/features/operators/operator-context'
@@ -8,6 +9,7 @@ import CountReminder from './CountReminder'
 import ExportModal from './ExportModal'
 import LineCard, { type MoveHandler } from './LineCard'
 import LineDrawer from './LineDrawer'
+import ProjectionView from './ProjectionView'
 import PurchaseModal from './PurchaseModal'
 import TakeSheet from './TakeSheet'
 import {
@@ -22,25 +24,31 @@ import { listLines } from './filaments.api'
 import '@/features/orders/taller.css'
 import './filaments.css'
 
-type View = 'brand' | 'color' | 'activity'
+type View = 'brand' | 'color' | 'activity' | 'projection'
 const VIEW_KEY = 'g3d.filamentsView'
 
 function readView(): View {
   try {
     const saved = localStorage.getItem(VIEW_KEY)
-    return saved === 'color' || saved === 'activity' ? saved : 'brand'
+    return saved === 'color' || saved === 'activity' || saved === 'projection'
+      ? saved
+      : 'brand'
   } catch {
     return 'brand'
   }
 }
 
 export default function FilamentsPage() {
-  const { isAdmin } = useOperator()
+  const { current, isAdmin } = useOperator()
+  const [params, setParams] = useSearchParams()
   const [toast, showToast] = useToast()
   const [lines, setLines] = useState<FilamentLine[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [view, setViewState] = useState<View>(readView)
+  // ?vista=proyeccion lets other screens link straight to the projection.
+  const [view, setViewState] = useState<View>(() =>
+    params.get('vista') === 'proyeccion' ? 'projection' : readView(),
+  )
   const [material, setMaterial] = useState('all')
   const [query, setQuery] = useState('')
   const [hideEmpty, setHideEmpty] = useState(false)
@@ -80,6 +88,7 @@ export default function FilamentsPage() {
 
   function setView(next: View) {
     setViewState(next)
+    if (params.has('vista')) setParams({}, { replace: true })
     try {
       localStorage.setItem(VIEW_KEY, next)
     } catch {
@@ -170,7 +179,7 @@ export default function FilamentsPage() {
         </div>
       )}
       <div className="fl-bar">
-        {shownView !== 'activity' && (
+        {(shownView === 'brand' || shownView === 'color') && (
           <>
             <label className="fl-search">
               <Icon name="search" size={16} />
@@ -224,6 +233,14 @@ export default function FilamentsPage() {
             <span className="fl-rainbow" aria-hidden="true" />
             Por color
           </button>
+          <button
+            type="button"
+            aria-pressed={shownView === 'projection'}
+            onClick={() => setView('projection')}
+          >
+            <Icon name="spool" size={15} />
+            Proyección
+          </button>
           {isAdmin && (
             <button
               type="button"
@@ -247,6 +264,17 @@ export default function FilamentsPage() {
         />
       ) : loading ? (
         <p className="fl-quiet">Cargando filamentos…</p>
+      ) : shownView === 'projection' ? (
+        <ProjectionView
+          lines={lines}
+          operatorId={current?.id ?? null}
+          reloadKey={changes}
+          onNotice={showToast}
+          onStockChanged={() => {
+            setChanges((n) => n + 1)
+            void reload()
+          }}
+        />
       ) : lines.length === 0 ? (
         <div className="fl-empty">
           Todavía no hay filamentos cargados. Empezá con “Nueva línea”.

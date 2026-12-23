@@ -19,7 +19,12 @@ export type MovementKind =
   | 'sale_void'
   | 'count'
 export type LogKind =
-  MovementKind | 'color_added' | 'color_removed' | 'line_added' | 'line_removed'
+  | MovementKind
+  | 'open_weighed'
+  | 'color_added'
+  | 'color_removed'
+  | 'line_added'
+  | 'line_removed'
 export type FilamentLogRow = Tables['filament_log']['Row']
 export type FilamentSale = Tables['filament_sales']['Row']
 
@@ -378,6 +383,7 @@ export const LOG_TEXT: Record<LogKind, string> = {
   adjust: 'Ajuste de stock',
   sale_void: 'Venta anulada',
   count: 'Ajuste por conteo',
+  open_weighed: 'Bobina abierta pesada',
   color_added: 'Color agregado',
   color_removed: 'Color borrado',
   line_added: 'Línea nueva',
