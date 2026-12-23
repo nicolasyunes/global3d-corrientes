@@ -1,8 +1,13 @@
 # Plazos y cupos (etapa 1)
 
 **Fecha:** 2026-12-23
-**Estado:** diseño aprobado en conversación, con la lectura del archivo laminado sumada como
-parte de esta etapa; falta la revisión de este documento.
+**Estado:** implementado.
+
+**Cambios al implementar**
+- La cantidad de máquinas sale de las activas en `printers`, no de `workshop_capacity`.
+- `workshop_capacity` guarda también el horario con gente (lunes a sábado de 9 a 21).
+- El avance de un pedido usa lo más adelantado entre piezas y copias de placas impresas.
+- Los gramos por placa ya se descuentan con "Salió bien" (etapa 2).
 
 ## Problema
 Las fechas se prometen sin saber cuánto trabajo hay comprometido. Datos del 16/11 al 23/12:
@@ -204,13 +209,11 @@ un pedido Grande (20 h) entra, porque suma 80 h.
 
 - Horas y gramos del laminador también son estimaciones.
 
-## Etapa 2 (especificación aparte)
+## Etapa 2 (`2026-12-23-maquinas-design.md`)
 - Pantalla "Máquinas": qué imprime cada una, cuándo termina y qué colores tiene puestos.
 - "¿Qué pongo ahora?": hasta tres opciones con el motivo, según máquina compatible, filamento
   disponible, fecha, horario con gente para sacar la pieza y cambios de color.
 - Modo noche, relleno con productos sin stock y registro "Salió bien" / "Falló".
-
-Falta definir el horario con gente en casa y en el local.
 
 ## Fuera de alcance
 Descargar modelos desde un link, leer el estado directo de las impresoras, contratar un programa de granja, recargo por urgencia,

@@ -155,3 +155,6 @@
   margin: 8px 0;
   padding-left: 18px;
 }
+.mq .page-head__main {
+  flex-basis: 220px;
+}
