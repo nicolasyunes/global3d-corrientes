@@ -5,6 +5,8 @@ export const DEFAULT_MARGIN = 10
 export interface ProjectionSettings {
   margin: string
   waiting: boolean
+  // Deliveries of the next days; '' = all.
+  days: '' | '7' | '14'
 }
 
 export function readSettings(): ProjectionSettings {
@@ -13,9 +15,10 @@ export function readSettings(): ProjectionSettings {
     return {
       margin: String(saved.margin ?? DEFAULT_MARGIN),
       waiting: saved.waiting === true,
+      days: saved.days === '7' || saved.days === '14' ? saved.days : '',
     }
   } catch {
-    return { margin: String(DEFAULT_MARGIN), waiting: false }
+    return { margin: String(DEFAULT_MARGIN), waiting: false, days: '' }
   }
 }
 

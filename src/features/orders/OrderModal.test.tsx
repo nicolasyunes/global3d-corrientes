@@ -16,6 +16,30 @@ const { createMock, uploadMock, updateMock, loadDraftMock } = vi.hoisted(
   }),
 )
 
+const { loadMock, configMock, listPlatesMock, savePlatesMock } = vi.hoisted(
+  () => ({
+    loadMock: vi.fn(),
+    configMock: vi.fn(),
+    listPlatesMock: vi.fn(),
+    savePlatesMock: vi.fn(),
+  }),
+)
+vi.mock('@/features/capacity/capacity.api', () => ({
+  getWorkshopConfig: configMock,
+  listWorkLoad: loadMock,
+}))
+vi.mock('@/features/capacity/plates.api', () => ({
+  listPlates: listPlatesMock,
+  savePlates: savePlatesMock,
+  rememberPieceGrams: vi.fn(),
+}))
+vi.mock('@/features/filaments/projection.api', () => ({
+  listPendingPieces: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('@/features/filaments/filaments.api', () => ({
+  listLines: vi.fn().mockResolvedValue([]),
+}))
+
 vi.mock('./orderSave.api', () => ({
   createOrderFromDraft: createMock,
   updateOrderFromDraft: updateMock,
@@ -44,12 +68,17 @@ vi.mock('@/features/operators/operator-context', () => ({
   useOperator: () => ({ current: { id: 'op-1' } }),
 }))
 
+import { DEFAULT_CONFIG } from '@/features/capacity/capacity'
 import OrderModal from './OrderModal'
 import { emptyDraft, emptyItem } from './orderDraft'
 
 beforeEach(() => {
   vi.clearAllMocks()
   templatesMock.mockResolvedValue([])
+  configMock.mockResolvedValue(DEFAULT_CONFIG)
+  loadMock.mockResolvedValue({ orders: [], progress: {} })
+  listPlatesMock.mockResolvedValue([])
+  savePlatesMock.mockResolvedValue(undefined)
   createMock.mockResolvedValue({ id: 'order-9' })
   uploadMock.mockResolvedValue({})
 })
@@ -294,5 +323,99 @@ describe('OrderModal — cobros y canal', () => {
     expect(onSaved.mock.calls[0][1]).toMatch(
       /Subilo desde el pedido. AVISO-SENA.$/,
     )
+  })
+})
+
+describe('OrderModal — plazos', () => {
+  // jsdom's File has no text().
+  const gcode = () =>
+    Object.assign(new File(['x'], 'pieza.gcode'), {
+      text: async () =>
+        '; filament used [g] = 100\n; estimated printing time (normal mode) = 20h 30m\n; filament_type = PLA\n; filament_colour = #ff0000\n; printer_model = Elegoo Neptune 4 Max\n',
+    })
+
+  it('sugiere una fecha y la completa con un toque', async () => {
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={vi.fn()} />)
+    const chip = await screen.findByRole('button', { name: /^Sugerida:/ })
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Fecha de entrega')).not.toHaveValue('')
+  })
+
+  it('avisa si no da el tiempo y deja guardar igual', async () => {
+    const onSaved = vi.fn()
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={onSaved} />)
+    await screen.findByRole('button', { name: /^Sugerida:/ })
+    fillRequired()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoy' }))
+    expect(screen.getByText(/^No da el tiempo para el/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(savePlatesMock).not.toHaveBeenCalled()
+  })
+
+  it('si falla el cálculo, avisa y se carga como siempre', async () => {
+    loadMock.mockRejectedValue(new Error('sin red'))
+    const onSaved = vi.fn()
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={onSaved} />)
+    expect(
+      await screen.findByText('No se pudo calcular la fecha.'),
+    ).toBeInTheDocument()
+    fillRequired()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+  })
+
+  it('el archivo laminado completa horas y máquina, y se guarda', async () => {
+    savePlatesMock.mockRejectedValueOnce(new Error('x'))
+    const onSaved = vi.fn()
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={onSaved} />)
+    fillRequired()
+    fireEvent.change(screen.getByLabelText('Archivo laminado'), {
+      target: { files: [gcode()] },
+    })
+    expect(await screen.findByText('Placa 1')).toBeInTheDocument()
+    expect(screen.getByLabelText('Horas reales')).toHaveValue('20,5')
+    expect(screen.getByRole('button', { name: 'Cama grande' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.change(screen.getByLabelText('Copias'), {
+      target: { value: '2' },
+    })
+    expect(screen.getByLabelText('Horas reales')).toHaveValue('41')
+    // Escritas a mano ya no se pisan: se ofrecen.
+    fireEvent.change(screen.getByLabelText('Horas reales'), {
+      target: { value: '50' },
+    })
+    fireEvent.change(screen.getByLabelText('Copias'), {
+      target: { value: '3' },
+    })
+    expect(screen.getByLabelText('Horas reales')).toHaveValue('50')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Usar 61,5 h del archivo' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(createMock.mock.calls[0][0]).toMatchObject({
+      printHours: '61,5',
+      machineGroup: 'cama_grande',
+    })
+    expect(savePlatesMock.mock.calls[0][1]).toMatchObject([
+      { copies: 3, seconds: 73800, fileName: 'pieza.gcode' },
+    ])
+    expect(onSaved.mock.calls[0][1]).toMatch(
+      /no se pudieron guardar las placas/,
+    )
+  })
+
+  it('explica cuando el archivo no sirve', async () => {
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Archivo laminado'), {
+      target: { files: [new File(['x'], 'roto.3mf')] },
+    })
+    expect(
+      await screen.findByText('No se pudo leer este archivo.'),
+    ).toBeInTheDocument()
   })
 })

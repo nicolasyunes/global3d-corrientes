@@ -10,6 +10,12 @@ import {
 import { stageOf } from '@/features/orders/stage'
 import { PartsBar, StageTag } from '@/features/orders/stage-ui'
 import { toISODate } from '@/features/orders/validation'
+import LoadBar from '@/features/capacity/LoadBar'
+import UnsizedOrders from '@/features/capacity/UnsizedOrders'
+import CapacityEditor from '@/features/capacity/CapacityEditor'
+import { commitments } from '@/features/capacity/capacity'
+import { useWorkLoad } from '@/features/capacity/useWorkLoad'
+import { useOperator } from '@/features/operators/operator-context'
 import { dueInfo } from './due'
 import { orderTitle } from './OrderRow'
 import { listOrderProgress, type OrderProgress } from './production.api'
@@ -37,8 +43,8 @@ function shortDate(iso: string): string {
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`
 
-// "Semana": what is due each day and how much of it is still to print. A
-// panorama only: no capacity maths until print times are measured.
+// "Semana": what is due each day, how much of it is still to print and how
+// full the machines are to get there.
 export default function WeekPage() {
   const [orders, setOrders] = useState<OrderWithCustomer[]>([])
   const [progress, setProgress] = useState<Record<string, OrderProgress>>({})
@@ -47,6 +53,21 @@ export default function WeekPage() {
   const [error, setError] = useState<string | null>(null)
   const [offset, setOffset] = useState(0)
   const today = useMemo(() => toISODate(new Date()), [])
+  const { isAdmin } = useOperator()
+  const [editing, setEditing] = useState(false)
+  const load = useWorkLoad()
+  const work = useMemo(
+    () =>
+      load.state
+        ? commitments(
+            load.state.orders,
+            load.state.progress,
+            load.state.at,
+            load.state.cfg,
+          )
+        : [],
+    [load.state],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -153,6 +174,17 @@ export default function WeekPage() {
           </p>
         </div>
         <div className="page-head__actions">
+          {isAdmin && load.state && (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              aria-expanded={editing}
+              onClick={() => setEditing((v) => !v)}
+            >
+              <Icon name="wrench" size={18} />
+              Capacidad
+            </button>
+          )}
           <button
             type="button"
             className="sem-nav"
@@ -184,6 +216,26 @@ export default function WeekPage() {
         <p className="banner banner--error" role="alert">
           {error}
         </p>
+      )}
+
+      {editing && load.state && (
+        <CapacityEditor
+          cfg={load.state.cfg}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            void load.reload()
+          }}
+        />
+      )}
+      {load.failed && !load.state && (
+        <p className="muted">No se pudo calcular la ocupación.</p>
+      )}
+      {load.state && (
+        <UnsizedOrders
+          orders={load.state.orders}
+          onChanged={() => void load.reload()}
+        />
       )}
 
       {loading ? (
@@ -252,6 +304,15 @@ export default function WeekPage() {
                       {isToday ? ' · hoy' : ''}
                     </span>
                   </h2>
+                  {!past && load.state && (
+                    <LoadBar
+                      // What has to be printed to deliver that day.
+                      day={isToday ? today : addDaysISO(day.iso, -1)}
+                      work={work}
+                      now={load.state.at}
+                      cfg={load.state.cfg}
+                    />
+                  )}
                   <p className="sem-col__sum">
                     {list.length === 0
                       ? past

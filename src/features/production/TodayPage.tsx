@@ -21,6 +21,15 @@ import {
   urgentFirst,
 } from '@/features/orders/orderFlow'
 import WaitingOrders from '@/features/orders/WaitingOrders'
+import {
+  DEFAULT_CONFIG,
+  orderHours,
+  pendingFraction,
+  printBy,
+  startBy,
+  type WorkshopConfig,
+} from '@/features/capacity/capacity'
+import { getWorkshopConfig } from '@/features/capacity/capacity.api'
 import { daysBetween } from './due'
 import { orderTitle } from './OrderRow'
 import { colorSwatch } from './pieces'
@@ -111,11 +120,24 @@ export function sinceText(stamp: string, now = new Date()): string {
   return dayWord(toISODate(then), toISODate(now)).toLowerCase()
 }
 
-function pieceDue(p: WorkPiece, today: string): string {
+// Last day to start printing the order this piece belongs to.
+function pieceStart(
+  p: WorkPiece,
+  progress: { done: number; total: number } | undefined,
+  cfg: WorkshopConfig,
+): string {
+  return startBy(printBy(p), orderHours(p, cfg) * pendingFraction(progress))
+}
+
+function pieceDue(p: WorkPiece, today: string, start?: string): string {
   if (p.flexible) return 'sin apuro'
   const diff = daysBetween(today, p.due_date)
   if (diff < 0) return `atrasado ${-diff} d`
   if (diff === 0) return 'vence hoy'
+  if (start)
+    return start <= today
+      ? 'empezar hoy'
+      : `empezar hasta ${dayWord(start, today).toLowerCase()}`
   return dayWord(p.due_date, today).toLowerCase()
 }
 
@@ -157,6 +179,7 @@ export default function TodayPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [cfg, setCfg] = useState(DEFAULT_CONFIG)
   const today = toISODate(new Date())
 
   const load = useCallback(async () => {
@@ -171,6 +194,10 @@ export default function TodayPage() {
 
   useEffect(() => {
     let cancelled = false
+    // Only fine-tunes the order of the queue: the usual values do meanwhile.
+    getWorkshopConfig()
+      .then((c) => !cancelled && setCfg(c))
+      .catch(() => undefined)
     // Avisos are a side note: if they fail, the day still loads.
     listNotices()
       .then((rows) => !cancelled && setNotices(rows))
@@ -200,10 +227,17 @@ export default function TodayPage() {
     () => pieces.filter((p) => p.status === 'printing').sort(byPriority),
     [pieces],
   )
-  const upNext = useMemo(
-    () => pieces.filter((p) => p.status === 'pending').sort(byPriority),
-    [pieces],
-  )
+  const upNext = useMemo(() => {
+    const start = (p: WorkPiece) => pieceStart(p, progress[p.order_id], cfg)
+    return pieces
+      .filter((p) => p.status === 'pending')
+      .sort(
+        (a, b) =>
+          pieceRank(a) - pieceRank(b) ||
+          start(a).localeCompare(start(b)) ||
+          a.due_date.localeCompare(b.due_date),
+      )
+  }, [pieces, progress, cfg])
   const pieceIndex = useMemo(() => {
     const byOrder = new Map<string, WorkPiece[]>()
     for (const p of pieces)
@@ -466,7 +500,15 @@ export default function TodayPage() {
                       ` ×${next.quantity_total - next.quantity_done}`}
                     {next.color?.trim() && ` · ${next.color.trim()}`}
                   </strong>
-                  <span>{next.urgent ? 'urgente' : pieceDue(next, today)}</span>
+                  <span>
+                    {next.urgent
+                      ? 'urgente'
+                      : pieceDue(
+                          next,
+                          today,
+                          pieceStart(next, progress[next.order_id], cfg),
+                        )}
+                  </span>
                 </Link>
               ) : (
                 <p className="td-empty">No hay piezas esperando.</p>

@@ -38,12 +38,15 @@ vi.mock('@/features/operators/operator-context', () => ({
     isAdmin: operatorState.isAdmin,
   }),
 }))
-const { registerOrderPaymentMock, voidOrderPaymentMock, listOrderPaymentsMock } =
-  vi.hoisted(() => ({
-    registerOrderPaymentMock: vi.fn(),
-    voidOrderPaymentMock: vi.fn(),
-    listOrderPaymentsMock: vi.fn(),
-  }))
+const {
+  registerOrderPaymentMock,
+  voidOrderPaymentMock,
+  listOrderPaymentsMock,
+} = vi.hoisted(() => ({
+  registerOrderPaymentMock: vi.fn(),
+  voidOrderPaymentMock: vi.fn(),
+  listOrderPaymentsMock: vi.fn(),
+}))
 vi.mock('./payments.api', () => ({
   registerOrderPayment: registerOrderPaymentMock,
   voidOrderPayment: voidOrderPaymentMock,
@@ -97,6 +100,10 @@ function order(overrides: Partial<OrderWithCustomer> = {}): OrderWithCustomer {
     sand_done: false,
     paint_done: false,
     stage_manual: false,
+    print_size: null,
+    print_hours: null,
+    machine_group: 'multicolor',
+    plates_complete: true,
     customers: { name: 'Ada', phone: null },
     ...overrides,
   }
@@ -115,7 +122,7 @@ async function renderAt(id = 'order-1') {
 }
 
 beforeEach(() => {
-    getOrderSaleMock.mockReset().mockResolvedValue(null)
+  getOrderSaleMock.mockReset().mockResolvedValue(null)
   vi.clearAllMocks()
   getOrderMock.mockResolvedValue(order())
   listOrderItemsMock.mockResolvedValue([])
@@ -308,9 +315,7 @@ describe('OrderProduction', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'El cobro supera el saldo.',
     )
-    expect(
-      screen.queryByText('No se pudo registrar el pago.'),
-    ).toBeNull()
+    expect(screen.queryByText('No se pudo registrar el pago.')).toBeNull()
   })
 
   it('un doble toque no crea dos cobros', async () => {
@@ -391,7 +396,11 @@ describe('OrderProduction', () => {
     expect(within(list).getByText('Efectivo')).toBeInTheDocument()
     expect(within(list).getByText('migrado')).toBeInTheDocument()
     expect(within(list).getByText(/Anulado: error/)).toBeInTheDocument()
-    expect(within(list).getByText(/Transferencia/).closest('s')).not.toBeNull()
+    expect(
+      within(list)
+        .getByText(/Transferencia/)
+        .closest('s'),
+    ).not.toBeNull()
   })
 
   it('sin cobros no muestra la lista', async () => {

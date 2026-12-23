@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase'
+import type { Json } from '@/lib/database.types'
+import { plateFilaments } from '@/features/capacity/plates'
 import type { PendingPiece } from './projection'
 
 // Once an order reaches post-processing its printing is over, even if some
@@ -23,21 +25,92 @@ interface PieceRaw {
   order_items: { description: string } | null
 }
 
-// Every unfinished piece of an open order. Web orders still to be confirmed
+interface PlateRaw {
+  id: string
+  order_id: string
+  file_name: string
+  plate_index: number
+  copies: number
+  done_copies: number
+  filaments: Json
+  orders:
+    | (NonNullable<PieceRaw['orders']> & {
+        title: string | null
+        plates_complete: boolean
+        order_production_tasks:
+          { quantity_done: number; quantity_total: number }[] | null
+      })
+    | null
+}
+
+// One entry per color of each plate, with the copies still to print.
+export function platePieces(rows: readonly PlateRaw[]): PendingPiece[] {
+  return rows.flatMap((row) => {
+    const order = row.orders
+    if (!order) return []
+    const tasks = order.order_production_tasks ?? []
+    const total = tasks.reduce((n, t) => n + t.quantity_total, 0)
+    const done = tasks.reduce((n, t) => n + t.quantity_done, 0)
+    const share = total > 0 ? Math.max(0, 1 - done / total) : 1
+    // Printed by hand or by plate: whichever is further along.
+    const units = Math.min(row.copies - row.done_copies, row.copies * share)
+    if (units <= 0) return []
+    return plateFilaments(row.filaments).map((f, i) => ({
+      id: `${row.id}:${i}`,
+      label: `Placa ${row.plate_index}`,
+      color: null,
+      filamentColorId: f.filament_color_id,
+      units: Math.round(units * 100) / 100,
+      grams: f.grams,
+      orderId: row.order_id,
+      customer: order.customers?.name ?? 'Sin nombre',
+      item: order.title ?? row.file_name,
+      due: order.due_date,
+      urgent: order.urgent ?? false,
+      waiting: order.waiting_reason != null,
+      plate: { type: f.type, color: f.color },
+      partial: !order.plates_complete,
+    }))
+  })
+}
+
+async function listPlatePieces(): Promise<{
+  pieces: PendingPiece[]
+  orders: Set<string>
+}> {
+  const { data, error } = await supabase
+    .from('order_plates')
+    .select(
+      '*, orders!inner(title, due_date, status, urgent, waiting_reason, plates_complete, customers(name), order_production_tasks(quantity_done, quantity_total))',
+    )
+    .not('orders.status', 'in', PRINTED)
+  if (error) throw new Error(error.message)
+  const rows = (data ?? []) as unknown as PlateRaw[]
+  return {
+    pieces: platePieces(rows),
+    orders: new Set(rows.map((r) => r.order_id)),
+  }
+}
+
+// Every unfinished piece of an open order. An order with a sliced file counts
+// by its plates and not by its pieces, so nothing is added twice. Web orders still to be confirmed
 // are hidden by the database. Selecting * keeps this working before the
 // grams column exists.
 export async function listPendingPieces(): Promise<PendingPiece[]> {
-  const { data, error } = await supabase
-    .from('order_production_tasks')
-    .select(
-      '*, orders!inner(due_date, status, urgent, waiting_reason, customers(name)), order_items(description)',
-    )
-    .neq('status', 'done')
-    .not('orders.status', 'in', PRINTED)
+  const [{ data, error }, plates] = await Promise.all([
+    supabase
+      .from('order_production_tasks')
+      .select(
+        '*, orders!inner(due_date, status, urgent, waiting_reason, customers(name)), order_items(description)',
+      )
+      .neq('status', 'done')
+      .not('orders.status', 'in', PRINTED),
+    listPlatePieces(),
+  ])
   if (error) throw new Error(error.message)
-  return ((data ?? []) as unknown as PieceRaw[])
-    .filter((row) => row.orders)
-    .map((row) => ({
+  const pieces = ((data ?? []) as unknown as PieceRaw[])
+    .filter((row) => row.orders && !plates.orders.has(row.order_id))
+    .map((row): PendingPiece => ({
       id: row.id,
       label: row.label,
       color: row.color,
@@ -51,6 +124,7 @@ export async function listPendingPieces(): Promise<PendingPiece[]> {
       urgent: row.orders!.urgent ?? false,
       waiting: row.orders!.waiting_reason != null,
     }))
+  return [...pieces, ...plates.pieces]
 }
 
 export interface UncountedOrder {
@@ -67,6 +141,7 @@ interface OrderRaw {
   waiting_reason: string | null
   customers: { name: string } | null
   order_production_tasks: { id: string }[]
+  order_plates: { id: string }[]
 }
 
 // Open, confirmed orders with no pieces: the projection can't see them.
@@ -74,14 +149,17 @@ export async function listOrdersWithoutPieces(): Promise<UncountedOrder[]> {
   const { data, error } = await supabase
     .from('orders')
     .select(
-      'id, title, due_date, waiting_reason, customers(name), order_production_tasks(id)',
+      'id, title, due_date, waiting_reason, customers(name), order_production_tasks(id), order_plates(id)',
     )
     .not('status', 'in', PRINTED)
     .order('due_date', { ascending: true })
   if (error) throw new Error(error.message)
   return ((data ?? []) as unknown as OrderRaw[])
     .filter(
-      (o) => !o.waiting_reason && (o.order_production_tasks ?? []).length === 0,
+      (o) =>
+        !o.waiting_reason &&
+        (o.order_production_tasks ?? []).length === 0 &&
+        (o.order_plates ?? []).length === 0,
     )
     .map((o) => ({
       id: o.id,

@@ -14,6 +14,12 @@ import {
   type ItemDraft,
   type OrderDraft,
 } from './orderDraft'
+import {
+  groupOf,
+  parseHours,
+  type PrintSize,
+} from '@/features/capacity/capacity'
+import { hoursField } from '@/features/capacity/plates'
 import { piecesForItem } from '@/features/products/parts'
 import { DEFAULT_WAITING_REASON, followUpFrom } from './orderFlow'
 import { toISODate } from './validation'
@@ -84,6 +90,10 @@ function orderFields(draft: OrderDraft) {
     urgent: draft.urgent && !draft.waiting,
     pp_sand: draft.ppSand,
     pp_paint: draft.ppPaint,
+    print_size: draft.printSize,
+    print_hours: parseHours(draft.printHours),
+    machine_group: draft.machineGroup,
+    plates_complete: draft.platesComplete,
   }
 }
 
@@ -203,7 +213,12 @@ export async function createOrderFromDraft(
   let paymentWarning: string | undefined
   if (deposit && !Number.isNaN(deposit) && deposit > 0 && draft.depositMethod) {
     try {
-      await registerOrderPayment(order.id, deposit, draft.depositMethod, operatorId)
+      await registerOrderPayment(
+        order.id,
+        deposit,
+        draft.depositMethod,
+        operatorId,
+      )
     } catch (err) {
       paymentWarning = `Pedido guardado, pero no se pudo registrar la seña: ${
         err instanceof Error ? err.message : 'error desconocido'
@@ -338,5 +353,11 @@ export async function loadDraft(orderId: string): Promise<OrderDraft> {
     urgent: order.urgent ?? false,
     ppSand: order.pp_sand ?? false,
     ppPaint: order.pp_paint ?? false,
+    printSize: (order.print_size as PrintSize | null) ?? null,
+    printHours: hoursField(
+      order.print_hours == null ? null : Number(order.print_hours),
+    ),
+    machineGroup: groupOf(order.machine_group),
+    platesComplete: order.plates_complete ?? true,
   }
 }

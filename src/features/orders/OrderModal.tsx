@@ -53,6 +53,19 @@ import {
   uploadOrderImage,
   type OrderImageRow,
 } from './orderImages.api'
+import {
+  listPlates,
+  rememberPieceGrams,
+  savePlates,
+} from '@/features/capacity/plates.api'
+import {
+  nextHours,
+  platesGroup,
+  type PlateDraft,
+} from '@/features/capacity/plates'
+import { useWorkLoad } from '@/features/capacity/useWorkLoad'
+import DateAdvice from './DateAdvice'
+import PrintPlan from './PrintPlan'
 import './order-modal.css'
 
 interface OrderModalProps {
@@ -67,6 +80,10 @@ interface PendingFile {
   note: string
   url: string
 }
+
+// One shared value: `plates !== savedPlates` tells if there is something to
+// save.
+const NO_PLATES: PlateDraft[] = []
 
 const QUICK_DATES: [string, number][] = [
   ['Hoy', 0],
@@ -158,6 +175,11 @@ export default function OrderModal({
   const [files, setFiles] = useState<PendingFile[]>([])
   const [savedFiles, setSavedFiles] = useState<OrderImageRow[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
+  const [plates, setPlates] = useState<PlateDraft[]>(NO_PLATES)
+  const [savedPlates, setSavedPlates] = useState<PlateDraft[]>(NO_PLATES)
+  const [platesError, setPlatesError] = useState(false)
+  const [rememberGrams, setRememberGrams] = useState(false)
+  const load = useWorkLoad()
   const [hits, setHits] = useState<CustomerHit[]>([])
   const [showHits, setShowHits] = useState(false)
   // Ítem cuyo campo "Producto" muestra sugerencias (null: ninguno).
@@ -177,6 +199,12 @@ export default function OrderModal({
     void listOrderImages(orderId)
       .then(setSavedFiles)
       .catch(() => undefined)
+    void listPlates(orderId)
+      .then((rows) => {
+        setPlates(rows)
+        setSavedPlates(rows)
+      })
+      .catch(() => setPlatesError(true))
     loadDraft(orderId)
       .then(setDraft)
       .catch((err) =>
@@ -277,6 +305,18 @@ export default function OrderModal({
     setDraft((d) => ({ ...d, [key]: value }))
   }
 
+  // The hours and the kind of machine follow the file, unless typed by hand.
+  function changePlates(next: PlateDraft[], fromFile = false) {
+    dirty.current = true
+    const group = fromFile ? platesGroup(next) : null
+    setDraft((d) => ({
+      ...d,
+      printHours: nextHours(d.printHours, plates, next),
+      machineGroup: group ?? d.machineGroup,
+    }))
+    setPlates(next)
+  }
+
   function setItem(index: number, patch: Partial<ItemDraft>) {
     dirty.current = true
     setDraft((d) => ({
@@ -367,6 +407,24 @@ export default function OrderModal({
           failed.push(pending.file.name)
         }
       }
+      let platesWarning: string | undefined
+      if (plates !== savedPlates) {
+        try {
+          await savePlates(order.id, plates, savedPlates, current?.id ?? null)
+        } catch {
+          platesWarning =
+            'Pedido guardado, pero no se pudieron guardar las placas del archivo. Volvé a soltarlo desde Editar datos.'
+        }
+      }
+      if (rememberGrams && !platesWarning) {
+        try {
+          await rememberPieceGrams(order.id, plates, current?.id ?? null)
+        } catch (err) {
+          platesWarning = `Pedido guardado, pero no se recordó el peso: ${
+            err instanceof Error ? err.message : 'error desconocido'
+          }`
+        }
+      }
       const uploadWarning = failed.length
         ? `Pedido guardado, pero no se pudo subir: ${failed.join(', ')}. Subilo desde el pedido.`
         : undefined
@@ -374,7 +432,9 @@ export default function OrderModal({
         'paymentWarning' in order ? order.paymentWarning : undefined
       onSaved(
         order,
-        [uploadWarning, paymentWarning].filter(Boolean).join(' ') || undefined,
+        [uploadWarning, platesWarning, paymentWarning]
+          .filter(Boolean)
+          .join(' ') || undefined,
       )
     } catch (err) {
       setSaveError(
@@ -792,6 +852,16 @@ export default function OrderModal({
                   </button>
                 </div>
               </div>
+              <PrintPlan
+                orderId={orderId}
+                draft={draft}
+                plates={plates}
+                platesError={platesError}
+                onDraft={set}
+                onPlates={changePlates}
+                rememberGrams={rememberGrams}
+                onRememberGrams={setRememberGrams}
+              />
               <div className="omodal__row omodal__row--wrap">
                 <div className="omodal__field">
                   <label className="field-label" htmlFor="om-due">
@@ -829,6 +899,15 @@ export default function OrderModal({
               </div>
               {errors.dueDate && (
                 <p className="omodal__err">{errors.dueDate}</p>
+              )}
+              {!draft.waiting && !draft.flexible && (
+                <DateAdvice
+                  orderId={orderId}
+                  draft={draft}
+                  load={load.state}
+                  failed={load.failed}
+                  onPick={(date) => set('dueDate', date)}
+                />
               )}
               <div className="omodal__row omodal__money">
                 <div className="omodal__field">

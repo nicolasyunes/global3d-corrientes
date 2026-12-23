@@ -27,12 +27,19 @@ export interface PendingPiece {
   urgent: boolean
   // "En espera": not confirmed yet.
   waiting: boolean
+  // Comes from a sliced file: `units` are copies of the plate, `grams` what
+  // this color takes in each one.
+  plate?: { type: string; color: string }
+  // Part of the order is still to be sliced.
+  partial?: boolean
 }
 
 export interface ProjectionOptions {
   // Extra filament for failed prints, purges and supports.
   marginPct: number
   includeWaiting: boolean
+  // Only deliveries up to this day; late ones always count.
+  until?: string | null
 }
 
 export interface StockEntry {
@@ -64,7 +71,7 @@ export interface Demand {
   name: string
   material: string
   swatch: string | null
-  kind: 'color' | 'paint' | 'none'
+  kind: 'color' | 'paint' | 'none' | 'unassigned'
   inCatalog: boolean
   units: number
   unknownUnits: number
@@ -183,6 +190,8 @@ export function gramsWithMargin(
 function weightGroups(pieces: readonly PendingPiece[]): WeightGroup[] {
   const groups = new Map<string, WeightGroup>()
   for (const p of pieces) {
+    // A sliced file already knows its grams: nothing to type.
+    if (p.plate) continue
     const key = `${fold(p.item)}|${fold(p.label)}`
     const g = groups.get(key)
     if (!g) {
@@ -223,7 +232,7 @@ const STATUS_ORDER: Record<DemandStatus, number> = {
 export function project(
   lines: readonly FilamentLine[],
   pieces: readonly PendingPiece[],
-  { marginPct, includeWaiting }: ProjectionOptions,
+  { marginPct, includeWaiting, until }: ProjectionOptions,
 ): Projection {
   const stock = indexStock(lines)
   const groups = new Map<
@@ -234,6 +243,7 @@ export function project(
 
   for (const piece of pieces) {
     if (piece.units <= 0) continue
+    if (until && piece.due > until) continue
     if (piece.waiting && !includeWaiting) {
       waitingUnits += piece.units
       continue
@@ -244,6 +254,7 @@ export function project(
     let key: string
     let kind: Demand['kind'] = 'color'
     if (chosen) key = chosen.key
+    else if (piece.plate) [key, kind] = ['unassigned', 'unassigned']
     else if (isToPaint(piece.color)) [key, kind] = ['paint', 'paint']
     else if (!fold(piece.color)) [key, kind] = ['none', 'none']
     else key = keyOf('PLA', piece.color!, '')
@@ -257,7 +268,11 @@ export function project(
           ? 'Para pintar'
           : kind === 'none'
             ? 'Sin color'
-            : (chosen?.name ?? pool[0]?.name ?? capitalize(piece.color!.trim()))
+            : kind === 'unassigned'
+              ? 'Sin asignar'
+              : (chosen?.name ??
+                pool[0]?.name ??
+                capitalize(piece.color!.trim()))
       const entries = pool
         .map((s) => s.entry)
         .sort(
@@ -379,6 +394,73 @@ export function grams(n: number): string {
 export function shortDate(iso: string): string {
   const [, m, d] = iso.split('-')
   return `${Number(d)}/${Number(m)}`
+}
+
+export interface IncompleteOrder {
+  id: string
+  customer: string
+  due: string
+  reason: 'partial' | 'unweighed'
+}
+
+// Orders whose filament the total doesn't fully know.
+export function incompleteOrders(
+  pieces: readonly PendingPiece[],
+): IncompleteOrder[] {
+  const byOrder = new Map<string, PendingPiece[]>()
+  for (const p of pieces)
+    if (p.units > 0 && !p.waiting)
+      byOrder.set(p.orderId, [...(byOrder.get(p.orderId) ?? []), p])
+  const out: IncompleteOrder[] = []
+  for (const [id, list] of byOrder) {
+    const reason = list.some((p) => p.partial)
+      ? 'partial'
+      : list.every((p) => p.grams == null)
+        ? 'unweighed'
+        : null
+    if (reason)
+      out.push({ id, customer: list[0].customer, due: list[0].due, reason })
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due))
+}
+
+export interface FilamentUse {
+  // In the workshop minus what the other orders need.
+  freeGrams: number
+  // Spools to buy so this order can be printed too.
+  toBuy: number
+}
+
+// What is left of a filament for an order that needs `needGrams` of it.
+export function filamentUse(
+  lines: readonly FilamentLine[],
+  others: readonly PendingPiece[],
+  colorId: string,
+  needGrams: number,
+  marginPct: number,
+): FilamentUse {
+  const probe: PendingPiece = {
+    id: 'probe',
+    label: '',
+    color: null,
+    filamentColorId: colorId,
+    units: 1,
+    grams: 0,
+    orderId: 'probe',
+    customer: '',
+    item: '',
+    due: '9999-12-31',
+    urgent: false,
+    waiting: false,
+  }
+  const demand = project(lines, [...others, probe], {
+    marginPct,
+    includeWaiting: false,
+  }).demands.find((d) => d.pieces.includes(probe))
+  const freeGrams = demand ? demand.availableGrams - demand.needGrams : 0
+  const short =
+    gramsWithMargin(1, needGrams, marginPct) - Math.max(0, freeGrams)
+  return { freeGrams, toBuy: short > 0 ? Math.ceil(short / SPOOL_GRAMS) : 0 }
 }
 
 // The message to send the supplier: one line per color to buy.

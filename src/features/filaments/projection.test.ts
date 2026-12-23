@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { FilamentColor, FilamentLine } from './filaments'
 import {
   colorName,
+  filamentUse,
   grams,
+  incompleteOrders,
   project,
   shoppingList,
   shortDate,
@@ -282,5 +284,72 @@ describe('texts', () => {
       'Filamento a comprar (2 bobinas):\n• 2 × Rojo (PLA) — 1 kg',
     )
     expect(shoppingList(project([], [], options))).toBe('')
+  })
+})
+
+describe('con archivo laminado', () => {
+  const opts = { marginPct: 0, includeWaiting: false }
+  const plate = { type: 'PLA', color: '#ff0000' }
+  const lines = [line('Marca', [color('c1', { stock: 1 })])]
+  it('suma por filamento elegido y aparta lo que no tiene ninguno', () => {
+    const p = project(
+      lines,
+      [
+        piece({
+          plate,
+          color: null,
+          filamentColorId: 'c1',
+          units: 2,
+          grams: 300,
+        }),
+        piece({ plate, color: null, units: 1.5, grams: 100 }),
+      ],
+      opts,
+    )
+    expect(p.demands.map((d) => [d.name, d.needGrams, d.weights])).toEqual([
+      ['Rojo', 600, []],
+      ['Sin asignar', 150, []],
+    ])
+  })
+  it('filtra por entrega y los atrasados entran siempre', () => {
+    const p = project(
+      lines,
+      [
+        piece({ due: '2026-12-01', units: 1 }),
+        piece({ due: '2026-12-28', units: 1 }),
+        piece({ due: '2026-12-29', units: 1 }),
+      ],
+      { ...opts, until: '2026-12-28' },
+    )
+    expect(p.needGrams).toBe(200)
+  })
+  it('lista los pedidos que no se conocen enteros', () => {
+    const list = incompleteOrders([
+      piece({ orderId: 'a', grams: null }),
+      piece({ orderId: 'b', partial: true }),
+      piece({ orderId: 'c' }),
+      piece({ orderId: 'c', grams: null }),
+      piece({ orderId: 'd', grams: null, waiting: true }),
+    ])
+    expect(list.map((o) => [o.id, o.reason])).toEqual([
+      ['a', 'unweighed'],
+      ['b', 'partial'],
+    ])
+  })
+  it('lo libre es lo que dejan los otros pedidos', () => {
+    const others = [piece({ filamentColorId: 'c1', units: 4, grams: 100 })]
+    expect(filamentUse(lines, others, 'c1', 320, 0)).toEqual({
+      freeGrams: 600,
+      toBuy: 0,
+    })
+    // El margen por fallas también cuenta para los otros: 1000 − 440.
+    expect(filamentUse(lines, others, 'c1', 600, 10)).toEqual({
+      freeGrams: 560,
+      toBuy: 1,
+    })
+    expect(filamentUse(lines, [], 'c1', 1000, 0)).toEqual({
+      freeGrams: 1000,
+      toBuy: 0,
+    })
   })
 })

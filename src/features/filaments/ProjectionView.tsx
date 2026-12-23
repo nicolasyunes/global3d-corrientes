@@ -7,11 +7,14 @@ import {
 } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '@/components/Icon'
+import { addDaysISO } from '@/features/orders/list'
+import { toISODate } from '@/features/orders/validation'
 import { colorTotal, type FilamentLine } from './filaments'
 import { Dot } from './parts'
 import {
   grams,
   gramsWithMargin,
+  incompleteOrders,
   project,
   shoppingList,
   shortDate,
@@ -93,7 +96,12 @@ const STATUS_TEXT: Record<Demand['status'], (d: Demand) => string> = {
   unknown: () => 'Falta el peso',
   tight: () => 'Alcanza justo',
   ok: () => 'Alcanza',
-  other: (d) => (d.kind === 'paint' ? 'Cualquier claro' : 'Elegir color'),
+  other: (d) =>
+    d.kind === 'paint'
+      ? 'Cualquier claro'
+      : d.kind === 'unassigned'
+        ? 'Elegir filamento'
+        : 'Elegir color',
 }
 
 function have(d: Demand): string {
@@ -158,13 +166,22 @@ export default function ProjectionView({
   }
 
   const marginPct = parseGrams(settings.margin) ?? 0
+  const until = settings.days
+    ? addDaysISO(toISODate(new Date()), Number(settings.days))
+    : null
   const projection = useMemo(
     () =>
       project(lines, pieces ?? [], {
         marginPct,
         includeWaiting: settings.waiting,
+        until,
       }),
-    [lines, pieces, marginPct, settings.waiting],
+    [lines, pieces, marginPct, settings.waiting, until],
+  )
+  const incomplete = useMemo(
+    () =>
+      incompleteOrders((pieces ?? []).filter((p) => !until || p.due <= until)),
+    [pieces, until],
   )
 
   // Every part still without weight, once each, whatever its color.
@@ -276,6 +293,24 @@ export default function ProjectionView({
       </div>
 
       <div className="fl-bar">
+        <div className="fl-seg" role="group" aria-label="Entregas">
+          {(
+            [
+              ['7', '7 días'],
+              ['14', '14 días'],
+              ['', 'Todo'],
+            ] as const
+          ).map(([days, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={settings.days === days}
+              onClick={() => change({ days })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <label className="pj-margin">
           Margen por fallas
           <input
@@ -336,6 +371,28 @@ export default function ProjectionView({
             ))}
           </ul>
         </div>
+      )}
+
+      {incomplete.length > 0 && (
+        <details className="pj-card">
+          <summary>
+            <strong>Previsión incompleta ({incomplete.length})</strong>
+            <span>
+              Pedidos que van a usar más filamento del que figura en el total.
+            </span>
+          </summary>
+          <ul className="pj-rows">
+            {incomplete.map((o) => (
+              <li key={o.id}>
+                <Link to={`/admin/orders/${o.id}`}>{o.customer}</Link>
+                <span className="pj-quiet">{shortDate(o.due)}</span>
+                <span className="pj-quiet">
+                  {o.reason === 'partial' ? 'falta laminar' : 'sin peso'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {missing.length > 0 && (
@@ -449,7 +506,8 @@ export default function ProjectionView({
                             {p.waiting && <em>En espera</em>}
                           </span>
                           <span className="pj-quiet">
-                            {p.units} u. · {shortDate(p.due)}
+                            {p.units} {p.plate ? 'cop.' : 'u.'} ·{' '}
+                            {shortDate(p.due)}
                           </span>
                           <span className="fl-mono">
                             {p.grams == null
@@ -462,26 +520,30 @@ export default function ProjectionView({
                       ))}
                     </ul>
                   </section>
-                  <section>
-                    <h3>Peso por unidad</h3>
-                    <ul className="pj-rows">
-                      {d.weights.map((w) => (
-                        <li key={w.key}>
-                          <span>
-                            {w.label}
-                            {w.item && w.item !== w.label ? ` · ${w.item}` : ''}
-                          </span>
-                          <span className="pj-quiet">{w.units} u.</span>
-                          <GramsForm
-                            value={w.grams}
-                            label={`Peso de ${w.label} en ${d.name}`}
-                            placeholder={w.missing ? 'peso' : 'varios'}
-                            onSave={saveWeight(w)}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                  {d.weights.length > 0 && (
+                    <section>
+                      <h3>Peso por unidad</h3>
+                      <ul className="pj-rows">
+                        {d.weights.map((w) => (
+                          <li key={w.key}>
+                            <span>
+                              {w.label}
+                              {w.item && w.item !== w.label
+                                ? ` · ${w.item}`
+                                : ''}
+                            </span>
+                            <span className="pj-quiet">{w.units} u.</span>
+                            <GramsForm
+                              value={w.grams}
+                              label={`Peso de ${w.label} en ${d.name}`}
+                              placeholder={w.missing ? 'peso' : 'varios'}
+                              onSave={saveWeight(w)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                   {d.stock.length > 0 && (
                     <section>
                       <h3>En el taller</h3>

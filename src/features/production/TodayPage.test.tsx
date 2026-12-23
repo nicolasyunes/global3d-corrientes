@@ -30,6 +30,9 @@ vi.mock('./production.api', () => ({
   incrementPiece: mocks.incrementPiece,
 }))
 vi.mock('@/features/filaments/ShortageAlert', () => ({ default: () => null }))
+vi.mock('@/features/capacity/capacity.api', () => ({
+  getWorkshopConfig: vi.fn().mockRejectedValue(new Error('sin red')),
+}))
 vi.mock('./workshop.api', () => ({
   listWorkshopPieces: mocks.listWorkshopPieces,
 }))
@@ -84,6 +87,10 @@ function order(over: Partial<OrderWithCustomer>): OrderWithCustomer {
     sand_done: false,
     paint_done: false,
     stage_manual: false,
+    print_size: null,
+    print_hours: null,
+    machine_group: 'multicolor',
+    plates_complete: true,
     customers: { name: 'Ana', phone: null },
     ...over,
   }
