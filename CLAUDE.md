@@ -79,7 +79,7 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Bobinas abiertas en `filament_colors.open_grams`: "A producción" suma 1000 g, cada unidad impresa resta sus gramos (disparadores), y se corrige con `set_open_filament`.
 - El peso también se carga en el detalle del pedido (campo "g" de cada pieza) y "Hoy" avisa los colores que faltan (`ShortageAlert.tsx`).
 - Color escrito a mano = PLA de ese nombre, sumando marcas. Los pedidos en posproceso o terminados ya no suman demanda.
-- Migración `20261222180000_filament_projection.sql`; pruebas en `supabase/checks/filament_projection_checks.sql`.
+- Migración `20261223122455_filament_projection.sql`; pruebas en `supabase/checks/filament_projection_checks.sql`.
 
 ## Pendientes
 

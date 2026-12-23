@@ -115,6 +115,10 @@ declare
   v_label_key text;
   v_count integer;
 begin
+  -- Pase de operador: solo si la base ya lo tiene.
+  if to_regprocedure('public._require_session(uuid)') is not null then
+    perform public._require_session(p_operator);
+  end if;
   if p_grams is not null and (p_grams <= 0 or p_grams > 100000) then
     raise exception 'El peso tiene que ser mayor que cero';
   end if;
@@ -253,6 +257,10 @@ declare
   v_row public.filament_colors;
   v_line text;
 begin
+  -- Pase de operador: solo si la base ya lo tiene.
+  if to_regprocedure('public._require_session(uuid)') is not null then
+    perform public._require_session(p_operator);
+  end if;
   if p_grams is null or p_grams < 0 or p_grams > 100000 then
     raise exception 'Los gramos tienen que ser 0 o más';
   end if;
