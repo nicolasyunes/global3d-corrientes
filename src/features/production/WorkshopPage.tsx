@@ -22,6 +22,8 @@ import {
   type WorkPiece,
 } from './workshop.api'
 import '@/features/orders/taller.css'
+import { BoardColumn, BoardDnd, DragCard } from './BoardDnd'
+import type { DragItem, DropAction } from './dragRules'
 
 type View = 'table' | 'board'
 type Tab = 'print' | 'post'
@@ -219,6 +221,42 @@ export default function WorkshopPage() {
           }),
       })
     })
+  }
+
+  // Marca impresas todas las unidades que faltan. Deshacer restaura la cuenta
+  // que había, no solo el estado.
+  const printAll = (piece: WorkPiece) =>
+    void run(piece.id, async () => {
+      await incrementPiece(piece.id, leftOf(piece), operatorId)
+      showToast(`${piece.label}: impresa`, {
+        label: 'Deshacer',
+        onClick: () =>
+          void run(piece.id, async () => {
+            const back = await incrementPiece(
+              piece.id,
+              -leftOf(piece),
+              operatorId,
+            )
+            if (back.status !== piece.status)
+              await setPieceStatus(
+                piece.id,
+                piece.status as PieceStatus,
+                operatorId,
+              )
+          }),
+      })
+    })
+
+  function onDrop(item: DragItem, action: DropAction) {
+    if (action === 'sand' || action === 'paint') {
+      const order = postOrders.find((o) => o.id === item.id)
+      if (order) togglePost(order, action)
+      return
+    }
+    const piece = pieces.find((p) => p.id === item.id)
+    if (!piece) return
+    if (action === 'print') printAll(piece)
+    else setStatus(piece, action === 'start' ? 'printing' : 'pending')
   }
 
   const addOne = (piece: WorkPiece) =>
@@ -436,7 +474,17 @@ export default function WorkshopPage() {
   function pendingCard(piece: WorkPiece, first: boolean) {
     const busy = busyId === piece.id
     return (
-      <li key={piece.id} className={`wk-card${first ? ' wk-card--next' : ''}`}>
+      <DragCard
+        key={piece.id}
+        item={{
+          kind: 'piece',
+          id: piece.id,
+          title: piece.label,
+          from: 'pending',
+        }}
+        disabled={busy}
+        className={`wk-card${first ? ' wk-card--next' : ''}`}
+      >
         <div className="wk-card__head">
           <Link
             to={`/admin/orders/${piece.order_id}`}
@@ -474,7 +522,7 @@ export default function WorkshopPage() {
             Empezar a imprimir
           </button>
         )}
-      </li>
+      </DragCard>
     )
   }
 
@@ -483,7 +531,17 @@ export default function WorkshopPage() {
     const multi = piece.quantity_total > 1
     const units = Math.min(piece.quantity_total, 12)
     return (
-      <li key={piece.id} className="wk-card">
+      <DragCard
+        key={piece.id}
+        item={{
+          kind: 'piece',
+          id: piece.id,
+          title: piece.label,
+          from: 'printing',
+        }}
+        disabled={busy}
+        className="wk-card"
+      >
         <Link to={`/admin/orders/${piece.order_id}`} className="wk-card__title">
           {piece.label}
         </Link>
@@ -529,15 +587,15 @@ export default function WorkshopPage() {
           <Icon name="check" size={16} />
           {multi ? '+1 impresa' : 'Impresa'}
         </button>
-      </li>
+      </DragCard>
     )
   }
 
   function postCard(order: WorkOrder, step: 'sand' | 'paint' | null) {
     const busy = busyId === order.id
     const colors = [...new Set(order.pieces.map((p) => colorLabel(p.color)))]
-    return (
-      <li key={order.id} className="wk-card">
+    const body = (
+      <>
         <Link to={`/admin/orders/${order.id}`} className="wk-card__title">
           {order.title || order.customer}
         </Link>
@@ -578,7 +636,29 @@ export default function WorkshopPage() {
             pedido.
           </p>
         )}
-      </li>
+      </>
+    )
+    if (!step || view !== 'board')
+      return (
+        <li key={order.id} className="wk-card">
+          {body}
+        </li>
+      )
+    return (
+      <DragCard
+        key={order.id}
+        item={{
+          kind: 'order',
+          id: order.id,
+          title: order.title || order.customer,
+          from: step,
+          needsPaint: Boolean(order.pp_paint && !order.paint_done),
+        }}
+        disabled={busy}
+        className="wk-card"
+      >
+        {body}
+      </DragCard>
     )
   }
 
@@ -771,119 +851,121 @@ export default function WorkshopPage() {
       {loading ? (
         <p className="muted">Cargando…</p>
       ) : view === 'board' ? (
-        <div className="wk-board wk-board--5">
-          <section className="wk-col wk-col--pending" aria-label="Por imprimir">
-            <h2 className="wk-col__head">
-              <i className="wk-col__dot" aria-hidden="true" />
-              Por imprimir
-              <span className="num">{pendingCount}</span>
-            </h2>
-            {pendingByColor.length === 0 && (
-              <p className="wk-col__empty">Nada pendiente.</p>
-            )}
-            {colorsShown.map((group, gi) => {
-              const key = normalizeColor(group.pieces[0].color)
-              return (
-                <div key={key} className="wk-colorgroup">
-                  <h3 className="wk-col__sub">
-                    <ColorDot color={group.pieces[0].color} />
-                    {group.label} · {group.pieces.length}
-                    {printingColors.has(key) && (
-                      <span className="wk-loaded">En máquina</span>
-                    )}
-                  </h3>
-                  <ul className="wk-cards">
-                    {group.pieces.map((p, i) =>
-                      pendingCard(p, gi === 0 && i === 0),
-                    )}
-                  </ul>
-                </div>
-              )
-            })}
-            {pendingByColor.length > COLORS_SHOWN && (
-              <button
-                type="button"
-                className="wk-more-link"
-                onClick={() => setAllColors((v) => !v)}
-              >
-                {allColors
-                  ? 'Mostrar menos colores'
-                  : `+ ${pendingByColor.length - COLORS_SHOWN} ${pendingByColor.length - COLORS_SHOWN === 1 ? 'color' : 'colores'} más`}
-              </button>
-            )}
-          </section>
+        <BoardDnd onDrop={onDrop}>
+          <div className="wk-board wk-board--5">
+            <BoardColumn col="pending" label="Por imprimir">
+              <h2 className="wk-col__head">
+                <i className="wk-col__dot" aria-hidden="true" />
+                Por imprimir
+                <span className="num">{pendingCount}</span>
+              </h2>
+              {pendingByColor.length === 0 && (
+                <p className="wk-col__empty">Nada pendiente.</p>
+              )}
+              {colorsShown.map((group, gi) => {
+                const key = normalizeColor(group.pieces[0].color)
+                return (
+                  <div key={key} className="wk-colorgroup">
+                    <h3 className="wk-col__sub">
+                      <ColorDot color={group.pieces[0].color} />
+                      {group.label} · {group.pieces.length}
+                      {printingColors.has(key) && (
+                        <span className="wk-loaded">En máquina</span>
+                      )}
+                    </h3>
+                    <ul className="wk-cards">
+                      {group.pieces.map((p, i) =>
+                        pendingCard(p, gi === 0 && i === 0),
+                      )}
+                    </ul>
+                  </div>
+                )
+              })}
+              {pendingByColor.length > COLORS_SHOWN && (
+                <button
+                  type="button"
+                  className="wk-more-link"
+                  onClick={() => setAllColors((v) => !v)}
+                >
+                  {allColors
+                    ? 'Mostrar menos colores'
+                    : `+ ${pendingByColor.length - COLORS_SHOWN} ${pendingByColor.length - COLORS_SHOWN === 1 ? 'color' : 'colores'} más`}
+                </button>
+              )}
+            </BoardColumn>
 
-          <section className="wk-col wk-col--printing" aria-label="Imprimiendo">
-            <h2 className="wk-col__head">
-              <i className="wk-col__dot" aria-hidden="true" />
-              Imprimiendo
-              <span className="num">{printing.length}</span>
-            </h2>
-            {printing.length === 0 ? (
-              <p className="wk-col__empty">Ninguna impresora en marcha.</p>
-            ) : (
-              <ul className="wk-cards">{printing.map(printingCard)}</ul>
-            )}
-          </section>
+            <BoardColumn col="printing" label="Imprimiendo">
+              <h2 className="wk-col__head">
+                <i className="wk-col__dot" aria-hidden="true" />
+                Imprimiendo
+                <span className="num">{printing.length}</span>
+              </h2>
+              {printing.length === 0 ? (
+                <p className="wk-col__empty">Ninguna impresora en marcha.</p>
+              ) : (
+                <ul className="wk-cards">{printing.map(printingCard)}</ul>
+              )}
+            </BoardColumn>
 
-          <section className="wk-col wk-col--sand" aria-label="Lijar">
-            <h2 className="wk-col__head">
-              <i className="wk-col__dot" aria-hidden="true" />
-              Lijar
-              <span className="num">{toSand.length}</span>
-            </h2>
-            {toSand.length + undetailed.length === 0 ? (
-              <p className="wk-col__empty">Nada para lijar.</p>
-            ) : (
-              <ul className="wk-cards">
-                {toSand.map((o) => postCard(o, 'sand'))}
-                {undetailed.map((o) => postCard(o, null))}
-              </ul>
-            )}
-          </section>
+            <BoardColumn col="sand" label="Lijar">
+              <h2 className="wk-col__head">
+                <i className="wk-col__dot" aria-hidden="true" />
+                Lijar
+                <span className="num">{toSand.length}</span>
+              </h2>
+              {toSand.length + undetailed.length === 0 ? (
+                <p className="wk-col__empty">Nada para lijar.</p>
+              ) : (
+                <ul className="wk-cards">
+                  {toSand.map((o) => postCard(o, 'sand'))}
+                  {undetailed.map((o) => postCard(o, null))}
+                </ul>
+              )}
+            </BoardColumn>
 
-          <section className="wk-col wk-col--paint" aria-label="Pintar">
-            <h2 className="wk-col__head">
-              <i className="wk-col__dot" aria-hidden="true" />
-              Pintar
-              <span className="num">{toPaint.length}</span>
-            </h2>
-            {toPaint.length === 0 ? (
-              <p className="wk-col__empty">Nada para pintar.</p>
-            ) : (
-              <ul className="wk-cards">
-                {toPaint.map((o) => postCard(o, 'paint'))}
-              </ul>
-            )}
-          </section>
+            <BoardColumn col="paint" label="Pintar">
+              <h2 className="wk-col__head">
+                <i className="wk-col__dot" aria-hidden="true" />
+                Pintar
+                <span className="num">{toPaint.length}</span>
+              </h2>
+              {toPaint.length === 0 ? (
+                <p className="wk-col__empty">Nada para pintar.</p>
+              ) : (
+                <ul className="wk-cards">
+                  {toPaint.map((o) => postCard(o, 'paint'))}
+                </ul>
+              )}
+            </BoardColumn>
 
-          <section className="wk-col wk-col--done" aria-label="Terminadas hoy">
-            <h2 className="wk-col__head">
-              <i className="wk-col__dot" aria-hidden="true" />
-              Terminadas hoy
-              <span className="num">{finishedToday.length}</span>
-            </h2>
-            {finishedToday.length > 0 && (
-              <ul className="wk-cards">
-                {finishedToday.map((o) => (
-                  <li key={o.id} className="wk-card">
-                    <Link
-                      to={`/admin/orders/${o.id}`}
-                      className="wk-card__title"
-                    >
-                      {o.title || o.customer}
-                    </Link>
-                    <p className="wk-card__sub">{o.customer}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="wk-col__note">
-              <Icon name="check" size={14} />
-              Pedido completo: pasa solo a “Listo para avisar”.
-            </p>
-          </section>
-        </div>
+            <BoardColumn col="done" label="Terminadas hoy">
+              <h2 className="wk-col__head">
+                <i className="wk-col__dot" aria-hidden="true" />
+                Terminadas hoy
+                <span className="num">{finishedToday.length}</span>
+              </h2>
+              {finishedToday.length > 0 && (
+                <ul className="wk-cards">
+                  {finishedToday.map((o) => (
+                    <li key={o.id} className="wk-card">
+                      <Link
+                        to={`/admin/orders/${o.id}`}
+                        className="wk-card__title"
+                      >
+                        {o.title || o.customer}
+                      </Link>
+                      <p className="wk-card__sub">{o.customer}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="wk-col__note">
+                <Icon name="check" size={14} />
+                Pedido completo: pasa solo a “Listo para avisar”.
+              </p>
+            </BoardColumn>
+          </div>
+        </BoardDnd>
       ) : tab === 'post' ? (
         postOrders.length === 0 ? (
           <div className="card empty">

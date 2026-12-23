@@ -2084,3 +2084,27 @@
     flex-basis: 100%;
   }
 }
+
+/* Arrastrar tarjetas en el tablero de Taller */
+.wk-card--drag {
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.wk-card--drag.is-dragging {
+  opacity: 0.4;
+}
+.wk-card--ghost {
+  cursor: grabbing;
+  font-weight: 800;
+  box-shadow: var(--shadow-float);
+}
+.wk-col.is-target {
+  outline: 2px dashed var(--color-orange);
+  outline-offset: -2px;
+}
+.wk-col.is-over {
+  background: var(--color-accent-50);
+}
