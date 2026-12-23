@@ -62,6 +62,17 @@
 .shell-bottom .shell-nav__link.is-active {
   color: var(--color-accent-700);
 }
+.shell-bottom button.shell-nav__link {
+  position: relative;
+}
+.shell-bottom .shell-nav__badge {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.625rem;
+}
 .shell-fab {
   position: fixed;
   z-index: 41;
@@ -162,12 +173,26 @@
     background: var(--color-orange);
     color: var(--color-carbon);
   }
-  .shell-nav__section {
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.4);
-    padding: 18px 12px 6px;
+  .shell-nav__toggle {
+    margin-top: 12px;
+  }
+  .shell-nav__caret {
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 3px auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .shell-nav__badge + .shell-nav__caret {
+    margin-left: 0;
+  }
+  .shell-nav__toggle[aria-expanded='true'] .shell-nav__caret {
+    margin-bottom: -3px;
+    transform: rotate(-135deg);
+  }
+  .shell-side .shell-nav__sub {
+    padding-left: 24px;
   }
   .shell-me {
     flex-shrink: 0;
@@ -225,8 +250,8 @@
   .shell-side .shell-nav__link {
     padding: 8px 12px;
   }
-  .shell-nav__section {
-    padding-top: 10px;
+  .shell-nav__toggle {
+    margin-top: 6px;
   }
 }
 .shell-nav__badge {
