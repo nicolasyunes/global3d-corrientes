@@ -35,6 +35,7 @@ import {
   type OrderUpdate,
   type OrderWithCustomer,
 } from './orders.api'
+import { copyPlates } from '@/features/capacity/plates.api'
 import { createOrderFromDraft, loadDraft } from './orderSave.api'
 import { registerOrderPayment } from './payments.api'
 import OrderSummary from './OrderSummary'
@@ -275,6 +276,8 @@ export default function OrderProduction() {
         { ...draft, deposit: '', urgent: false },
         operatorId,
       )
+      // The copy is already saved: without the plates it is still usable.
+      await copyPlates(order.id, copy.id, operatorId).catch(() => undefined)
       navigate(`/admin/orders/${copy.id}`)
     } catch (err) {
       setActionError(

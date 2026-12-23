@@ -142,6 +142,7 @@ describe('ProjectionView', () => {
     expect(JSON.parse(localStorage.getItem('g3d.projection')!)).toEqual({
       margin: '0',
       waiting: true,
+      days: '',
     })
     // 107 pieces at 100 g, no margin.
     expect(card('Azul')).toHaveTextContent('10,7 kg')

@@ -29,6 +29,7 @@ import AdminLayout from './AdminLayout'
 // The QR and vectorizer libraries are only needed on this page: keep them out
 // of the bundle every admin screen loads.
 const ToolsPage = lazy(() => import('@/features/tools/ToolsPage'))
+const MachinesPage = lazy(() => import('@/features/machines/MachinesPage'))
 const StatsPage = lazy(() => import('@/features/stats/StatsPage'))
 const ShippingPage = lazy(() => import('@/features/shipping/ShippingPage'))
 const MercadoLibrePage = lazy(
@@ -76,6 +77,14 @@ export function Component() {
           <Route
             path="imprimir"
             element={<Navigate to="/admin/taller" replace />}
+          />
+          <Route
+            path="maquinas"
+            element={
+              <Suspense fallback={null}>
+                <MachinesPage />
+              </Suspense>
+            }
           />
           <Route path="avisos" element={<NoticesPage />} />
           <Route path="ideas" element={<IdeasPage />} />

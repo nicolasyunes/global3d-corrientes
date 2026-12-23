@@ -34,6 +34,10 @@ function order(overrides: Partial<OrderWithCustomer>): OrderWithCustomer {
     sand_done: false,
     paint_done: false,
     stage_manual: false,
+    print_size: null,
+    print_hours: null,
+    machine_group: 'multicolor',
+    plates_complete: true,
     customers: { name: 'Ada', phone: null },
     ...overrides,
   }

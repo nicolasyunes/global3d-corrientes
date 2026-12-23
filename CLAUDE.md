@@ -81,6 +81,15 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Color escrito a mano = PLA de ese nombre, sumando marcas. Los pedidos en posproceso o terminados ya no suman demanda.
 - Migración `20261223122455_filament_projection.sql`; pruebas en `supabase/checks/filament_projection_checks.sql`.
 
+## Plazos, cupos y máquinas (`src/features/capacity/`, `src/features/machines/`)
+
+- Pedido: tamaño aproximado (`print_size`), horas reales (`print_hours`) y tipo de máquina (`machine_group`). El archivo laminado (3MF de Bambu/Orca/Snapmaker o G-code) se lee en el navegador (`slicedFile.ts`) y no se sube: sus placas quedan en `order_plates`. Nada de esto es obligatorio.
+- La cuenta es pura (`capacity.ts`): fecha sugerida, "no da el tiempo" / "está lleno" y ocupación por día. Avisa, nunca bloquea. Configuración en `workshop_capacity` (Semana → Capacidad, admin con PIN); la cantidad de máquinas sale de las activas en `printers`.
+- Semana muestra la ocupación y los pedidos sin tamaño; Hoy ordena la cola por "empezar hasta".
+- **Máquinas** (`/admin/maquinas`): qué imprime cada una y qué poner en las libres (`recommend.ts`, pura), con modo noche y relleno de productos sin stock. `print_jobs` se escribe solo con `start_print_job` / `finish_print_job`: "Salió bien" descuenta el filamento de la placa y avanza el pedido, o suma stock.
+- Un pedido con placas se proyecta por placa y no por gramos de pieza, para no contar dos veces; tampoco se descuenta dos veces (`consume_printed_filament`).
+- Migración `*_print_planning.sql`; pruebas en `supabase/checks/print_planning_checks.sql`. Especificaciones en `docs/superpowers/specs/2026-12-23-*`.
+
 ## Pendientes
 
 - Probar Imagen a SVG con logos reales (letras finas, degradés).

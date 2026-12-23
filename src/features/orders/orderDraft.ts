@@ -1,5 +1,6 @@
 import type { OriginChannel, PaymentMethod } from '@/lib/domain-constants'
 import type { PartLine } from '@/features/products/parts'
+import type { MachineGroup, PrintSize } from '@/features/capacity/capacity'
 
 export interface ItemDraft {
   id?: string
@@ -36,6 +37,11 @@ export interface OrderDraft {
   // Postprocess for the whole order, once everything is printed.
   ppSand: boolean
   ppPaint: boolean
+  // How much machine it takes: a rough size, or real hours when known.
+  printSize: PrintSize | null
+  printHours: string
+  machineGroup: MachineGroup
+  platesComplete: boolean
 }
 
 export type DraftErrors = Partial<
@@ -75,6 +81,10 @@ export function emptyDraft(): OrderDraft {
     urgent: false,
     ppSand: false,
     ppPaint: false,
+    printSize: null,
+    printHours: '',
+    machineGroup: 'multicolor',
+    platesComplete: true,
   }
 }
 

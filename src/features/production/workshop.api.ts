@@ -19,6 +19,8 @@ export interface WorkPiece extends PieceRow {
   pp_notes: string | null
   sand_done: boolean
   paint_done: boolean
+  print_size: string | null
+  print_hours: number | null
   item_label: string | null
 }
 
@@ -37,6 +39,8 @@ type Raw = PieceRow & {
     pp_notes: string | null
     sand_done: boolean
     paint_done: boolean
+    print_size: string | null
+    print_hours: number | string | null
     customers: { name: string } | null
   } | null
   order_items: { description: string } | null
@@ -48,7 +52,7 @@ export async function listWorkshopPieces(): Promise<WorkPiece[]> {
   const { data, error } = await supabase
     .from('order_production_tasks')
     .select(
-      '*, orders!inner(due_date, status, title, created_at, updated_at, customer_id, flexible, urgent, pp_sand, pp_paint, pp_notes, sand_done, paint_done, customers(name)), order_items(description)',
+      '*, orders!inner(due_date, status, title, created_at, updated_at, customer_id, flexible, urgent, pp_sand, pp_paint, pp_notes, sand_done, paint_done, print_size, print_hours, customers(name)), order_items(description)',
     )
     .not('orders.status', 'in', '(delivered,cancelled)')
     .is('orders.waiting_reason', null)
@@ -72,6 +76,9 @@ export async function listWorkshopPieces(): Promise<WorkPiece[]> {
       pp_notes: orders!.pp_notes ?? null,
       sand_done: orders!.sand_done ?? false,
       paint_done: orders!.paint_done ?? false,
+      print_size: orders!.print_size ?? null,
+      print_hours:
+        orders!.print_hours == null ? null : Number(orders!.print_hours),
       item_label: order_items?.description ?? null,
     }))
 }

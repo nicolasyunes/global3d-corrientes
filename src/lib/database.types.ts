@@ -943,6 +943,72 @@ export type Database = {
           },
         ]
       }
+      order_plates: {
+        Row: {
+          id: string
+          order_id: string
+          file_name: string
+          plate_index: number
+          position: number
+          copies: number
+          done_copies: number
+          print_seconds: number
+          grams: number
+          printer_model: string | null
+          filaments: Json
+          thumbnail_path: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          file_name: string
+          plate_index?: number
+          position?: number
+          copies?: number
+          done_copies?: number
+          print_seconds: number
+          grams?: number
+          printer_model?: string | null
+          filaments?: Json
+          thumbnail_path?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          file_name?: string
+          plate_index?: number
+          position?: number
+          copies?: number
+          done_copies?: number
+          print_seconds?: number
+          grams?: number
+          printer_model?: string | null
+          filaments?: Json
+          thumbnail_path?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'order_plates_order_id_fkey'
+            columns: ['order_id']
+            isOneToOne: false
+            referencedRelation: 'orders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'order_plates_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       orders: {
         Row: {
           id: string
@@ -975,6 +1041,10 @@ export type Database = {
           sand_done: boolean
           paint_done: boolean
           stage_manual: boolean
+          print_size: string | null
+          print_hours: number | null
+          machine_group: string
+          plates_complete: boolean
         }
         Insert: {
           id?: string
@@ -989,6 +1059,10 @@ export type Database = {
           sand_done?: boolean
           paint_done?: boolean
           stage_manual?: boolean
+          print_size?: string | null
+          print_hours?: number | null
+          machine_group?: string
+          plates_complete?: boolean
           product_type?: string
           title?: string | null
           description?: string | null
@@ -1021,6 +1095,10 @@ export type Database = {
           sand_done?: boolean
           paint_done?: boolean
           stage_manual?: boolean
+          print_size?: string | null
+          print_hours?: number | null
+          machine_group?: string
+          plates_complete?: boolean
           product_type?: string
           title?: string | null
           description?: string | null
@@ -1767,11 +1845,218 @@ export type Database = {
           },
         ]
       }
+      printers: {
+        Row: {
+          id: string
+          name: string
+          model: string
+          machine_group: string
+          active: boolean
+          position: number
+          loaded: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          model: string
+          machine_group: string
+          active?: boolean
+          position?: number
+          loaded?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          model?: string
+          machine_group?: string
+          active?: boolean
+          position?: number
+          loaded?: Json
+          created_at?: string
+        }
+        Relationships: []
+      }
+      print_jobs: {
+        Row: {
+          id: string
+          printer_id: string
+          order_id: string | null
+          plate_id: string | null
+          product_id: string | null
+          task_id: string | null
+          label: string
+          quantity: number
+          print_seconds: number
+          filaments: Json
+          started_at: string
+          expected_end: string
+          ended_at: string | null
+          result: string | null
+          started_by: string | null
+          ended_by: string | null
+        }
+        Insert: {
+          id?: string
+          printer_id: string
+          order_id?: string | null
+          plate_id?: string | null
+          product_id?: string | null
+          task_id?: string | null
+          label: string
+          quantity?: number
+          print_seconds: number
+          filaments?: Json
+          started_at?: string
+          expected_end: string
+          ended_at?: string | null
+          result?: string | null
+          started_by?: string | null
+          ended_by?: string | null
+        }
+        Update: {
+          id?: string
+          printer_id?: string
+          order_id?: string | null
+          plate_id?: string | null
+          product_id?: string | null
+          task_id?: string | null
+          label?: string
+          quantity?: number
+          print_seconds?: number
+          filaments?: Json
+          started_at?: string
+          expected_end?: string
+          ended_at?: string | null
+          result?: string | null
+          started_by?: string | null
+          ended_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'print_jobs_printer_id_fkey'
+            columns: ['printer_id']
+            isOneToOne: false
+            referencedRelation: 'printers'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'print_jobs_order_id_fkey'
+            columns: ['order_id']
+            isOneToOne: false
+            referencedRelation: 'orders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'print_jobs_plate_id_fkey'
+            columns: ['plate_id']
+            isOneToOne: false
+            referencedRelation: 'order_plates'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'print_jobs_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'products'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'print_jobs_started_by_fkey'
+            columns: ['started_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'print_jobs_ended_by_fkey'
+            columns: ['ended_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      workshop_capacity: {
+        Row: {
+          id: boolean
+          use_pct: number
+          target_pct: number
+          hours_chico: number
+          hours_mediano: number
+          hours_grande: number
+          hours_muy_grande: number
+          open_from: string
+          open_to: string
+          open_days: number[]
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          use_pct?: number
+          target_pct?: number
+          hours_chico?: number
+          hours_mediano?: number
+          hours_grande?: number
+          hours_muy_grande?: number
+          open_from?: string
+          open_to?: string
+          open_days?: number[]
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          use_pct?: number
+          target_pct?: number
+          hours_chico?: number
+          hours_mediano?: number
+          hours_grande?: number
+          hours_muy_grande?: number
+          open_from?: string
+          open_to?: string
+          open_days?: number[]
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'workshop_capacity_updated_by_fkey'
+            columns: ['updated_by']
+            isOneToOne: false
+            referencedRelation: 'operators'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      set_workshop_capacity: {
+        Args: { p_values: Json; p_admin: string; p_admin_pin: string }
+        Returns: Database['public']['Tables']['workshop_capacity']['Row']
+      }
+      start_print_job: {
+        Args: {
+          p_printer: string
+          p_operator: string | null
+          p_plate?: string | null
+          p_order?: string | null
+          p_product?: string | null
+          p_label?: string | null
+          p_seconds?: number | null
+          p_quantity?: number
+        }
+        Returns: Database['public']['Tables']['print_jobs']['Row']
+      }
+      finish_print_job: {
+        Args: { p_job: string; p_result: string; p_operator: string | null }
+        Returns: Database['public']['Tables']['print_jobs']['Row']
+      }
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean

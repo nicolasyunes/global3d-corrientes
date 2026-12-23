@@ -41,6 +41,12 @@ const MAIN: NavItem[] = [
   { to: '/admin/semana', label: 'Semana', icon: 'calendar' },
   { to: '/admin/orders', label: 'Pedidos', icon: 'box' },
   { to: '/admin/taller', label: 'Taller', icon: 'printer' },
+  {
+    to: '/admin/maquinas',
+    label: 'Máquinas',
+    icon: 'cube',
+    sideOnly: true,
+  },
   { to: '/admin/ventas', label: 'Ventas', icon: 'receipt', sideOnly: true },
   {
     to: '/admin/productos',
