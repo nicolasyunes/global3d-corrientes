@@ -39,6 +39,15 @@ import {
   listShopFamilies,
   saveProductShopLink,
 } from './shopLink.api'
+import ChannelPriceFields from './ChannelPriceFields'
+import {
+  channelPriceError,
+  emptyChannelDraft,
+  loadChannelPrices,
+  saveChannelPrices,
+  type ChannelDraft,
+} from './channelPrices'
+import type { PriceRule } from '@/features/mercadolibre/ml'
 import './products.css'
 
 const COMMON_COLORS = [
@@ -205,6 +214,28 @@ export default function ProductForm() {
     'loading',
   )
   const [shopError, setShopError] = useState<string | null>(null)
+  const [channels, setChannels] = useState<ChannelDraft>(emptyChannelDraft())
+  const [showChannelErrors, setShowChannelErrors] = useState(false)
+  // null mientras no cargan (o si fallan): ahí no se muestran ni se guardan.
+  const [loadedPrices, setLoadedPrices] = useState<{
+    rules: PriceRule[]
+    draft: ChannelDraft
+  } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    loadChannelPrices(id)
+      .then((loaded) => {
+        if (cancelled) return
+        setLoadedPrices(loaded)
+        setChannels(loaded.draft)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedPrices(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id])
   const [shipBox, setShipBox] = useState('')
   const [boxes, setBoxes] = useState<ShipBox[]>([])
   useEffect(() => {
@@ -330,7 +361,9 @@ export default function ProductForm() {
         ? validateShopLink(shopLink, families, id ?? null)
         : null
     setShopError(shopProblem)
-    if (Object.keys(nextErrors).length > 0 || shopProblem) {
+    const channelProblem = Object.values(channels).some(channelPriceError)
+    setShowChannelErrors(channelProblem)
+    if (Object.keys(nextErrors).length > 0 || shopProblem || channelProblem) {
       setErrors(nextErrors)
       return
     }
@@ -353,6 +386,19 @@ export default function ProductForm() {
           ? await updateProduct(id, patch)
           : await createProduct(patch)
       await saveProductParts(saved.id, cleanParts(parts))
+      if (isAdmin && loadedPrices) {
+        try {
+          await saveChannelPrices(saved.id, channels, loadedPrices.draft)
+        } catch (err) {
+          setSubmitError(
+            `El producto se guardó, pero no se pudieron guardar los precios del local y MercadoLibre${
+              err instanceof Error ? `: ${err.message}` : '.'
+            }`,
+          )
+          if (!isEdit) navigate(`/admin/productos/${saved.id}`)
+          return
+        }
+      }
       if (shopStatus === 'ready') {
         try {
           await saveProductShopLink(saved.id, shopLink, families)
@@ -507,6 +553,17 @@ export default function ProductForm() {
                 </span>
               </label>
             </div>
+
+            {loadedPrices && (
+              <ChannelPriceFields
+                draft={channels}
+                onChange={setChannels}
+                rules={loadedPrices.rules}
+                basePrice={draft.basePrice}
+                isAdmin={isAdmin}
+                showErrors={showChannelErrors}
+              />
+            )}
 
             <label className="field-label" htmlFor="product-description">
               Notas para el taller

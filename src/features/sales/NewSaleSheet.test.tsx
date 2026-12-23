@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   searchSaleCustomers: vi.fn(),
 }))
 vi.mock('./sales.api', () => api)
+const prices = vi.hoisted(() => ({ listProductPrices: vi.fn() }))
+vi.mock('@/features/mercadolibre/ml.api', () => prices)
 vi.mock('@/features/products/products.api', () => ({
   listProducts: vi.fn().mockResolvedValue([
     {
@@ -50,6 +52,7 @@ describe('NewSaleSheet', () => {
     api.createSale.mockReset().mockResolvedValue('s1')
     api.editSale.mockReset().mockResolvedValue('s1')
     api.searchSaleCustomers.mockReset().mockResolvedValue([])
+    prices.listProductPrices.mockReset().mockResolvedValue([])
     op.value = { current: { id: 'op1', name: 'Nico' }, isAdmin: false }
   })
 
@@ -93,6 +96,20 @@ describe('NewSaleSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar venta' }))
     expect(screen.getByText('Elegí el medio de pago')).toBeInTheDocument()
     expect(api.createSale).not.toHaveBeenCalled()
+  })
+
+  it('en el local propone el precio del local y en otro canal el de lista', async () => {
+    prices.listProductPrices.mockResolvedValue([
+      { product_id: 'p1', price_efectivo: 22400 },
+    ])
+    render(<NewSaleSheet open onClose={() => {}} onSaved={() => {}} />)
+    await screen.findByPlaceholderText('Buscá o escribí un producto')
+    typeEnter(screen.getByLabelText('Buscar producto'), 'vaso boca')
+    expect(screen.getByText('Cobrás $22.400')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Canal'), {
+      target: { value: 'whatsapp' },
+    })
+    expect(screen.getByText('Cobrás $24.800')).toBeInTheDocument()
   })
 
   it('texto libre cuando no hay coincidencias', async () => {

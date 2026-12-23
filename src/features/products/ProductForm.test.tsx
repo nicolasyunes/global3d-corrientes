@@ -80,6 +80,14 @@ const VASO = {
   ],
 }
 
+const prices = vi.hoisted(() => ({
+  listPriceRules: vi.fn(),
+  listOverrides: vi.fn(),
+  saveOverride: vi.fn(),
+  deleteOverride: vi.fn(),
+}))
+vi.mock('@/features/mercadolibre/ml.api', () => prices)
+
 import ProductForm from './ProductForm'
 
 beforeEach(() => {
@@ -92,6 +100,13 @@ beforeEach(() => {
   createProductMock.mockResolvedValue({ id: 'new-1' })
   updateProductMock.mockResolvedValue({ id: 'p1' })
   saveProductPartsMock.mockResolvedValue(undefined)
+  prices.listPriceRules.mockResolvedValue([
+    { channel: 'ml', markup_pct: 20, fixed_add: 0, round_to: 100 },
+    { channel: 'efectivo', markup_pct: -10, fixed_add: 0, round_to: 100 },
+  ])
+  prices.listOverrides.mockResolvedValue([])
+  prices.saveOverride.mockResolvedValue(undefined)
+  prices.deleteOverride.mockResolvedValue(undefined)
 })
 
 function renderAt(path: string) {
@@ -309,5 +324,77 @@ describe('ProductForm', () => {
       'fam-vaso',
     )
     expect(screen.getByLabelText('Equipo')).toHaveValue('River')
+  })
+})
+
+describe('ProductForm: precios por canal', () => {
+  const guardado = {
+    id: 'p1',
+    name: 'Vaso Boca',
+    description: null,
+    base_price: 18000,
+    stock_quantity: 1,
+    active: true,
+  }
+
+  it('muestra cuánto queda automático en el local y en ML', async () => {
+    getProductMock.mockResolvedValue(guardado)
+    renderAt('/admin/productos/p1')
+    expect(await screen.findByText('Automático: $16.200')).toBeInTheDocument()
+    expect(screen.getByText('Automático: $21.600')).toBeInTheDocument()
+  })
+
+  it('guarda el precio manual que se escribe y borra el que se vacía', async () => {
+    getProductMock.mockResolvedValue(guardado)
+    prices.listOverrides.mockResolvedValue([
+      { product_id: 'p1', channel: 'efectivo', price: 17000 },
+    ])
+    renderAt('/admin/productos/p1')
+    const local = await screen.findByDisplayValue('17000')
+    fireEvent.change(local, { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Precio en MercadoLibre ($)'), {
+      target: { value: '25.000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+    await waitFor(() => expect(prices.saveOverride).toHaveBeenCalled())
+    expect(prices.saveOverride).toHaveBeenCalledWith('p1', 'ml', 25000)
+    expect(prices.deleteOverride).toHaveBeenCalledWith('p1', 'efectivo')
+  })
+
+  it('no toca los precios manuales que no cambiaron', async () => {
+    getProductMock.mockResolvedValue(guardado)
+    prices.listOverrides.mockResolvedValue([
+      { product_id: 'p1', channel: 'ml', price: 25000 },
+    ])
+    renderAt('/admin/productos/p1')
+    await screen.findByDisplayValue('25000')
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+    await screen.findByText('lista')
+    expect(prices.saveOverride).not.toHaveBeenCalled()
+    expect(prices.deleteOverride).not.toHaveBeenCalled()
+  })
+
+  it('rechaza un precio de canal inválido', async () => {
+    getProductMock.mockResolvedValue(guardado)
+    renderAt('/admin/productos/p1')
+    await screen.findByText('Automático: $21.600')
+    fireEvent.change(screen.getByLabelText('Precio en MercadoLibre ($)'), {
+      target: { value: '0' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+    expect(
+      await screen.findByText('Ingresá un precio mayor que 0, o dejalo vacío.'),
+    ).toBeInTheDocument()
+    expect(updateProductMock).not.toHaveBeenCalled()
+  })
+
+  it('quien no es admin ve los precios pero no los cambia', async () => {
+    operator.isAdmin = false
+    getProductMock.mockResolvedValue(guardado)
+    renderAt('/admin/productos/p1')
+    await screen.findByText('Automático: $21.600')
+    expect(screen.getByLabelText('Precio en MercadoLibre ($)')).toHaveAttribute(
+      'readonly',
+    )
   })
 })
