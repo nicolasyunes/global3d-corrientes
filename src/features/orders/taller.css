@@ -306,14 +306,21 @@
   gap: 8px;
   min-width: 0;
 }
+/* El pedido es lo que se busca: hasta dos líneas antes de cortar. */
 .pn-row__name strong {
   font-weight: 800;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.pn-row__title {
-  font-size: 0.8125rem;
+.pn-row__client {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-3);
   overflow: hidden;
