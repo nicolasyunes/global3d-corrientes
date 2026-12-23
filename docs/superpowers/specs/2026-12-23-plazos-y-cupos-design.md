@@ -1,7 +1,8 @@
-# Plazos y cupos
+# Plazos y cupos (etapa 1)
 
 **Fecha:** 2026-12-23
-**Estado:** diseño aprobado en conversación; falta la revisión de este documento.
+**Estado:** diseño aprobado en conversación, con la lectura del archivo laminado sumada como
+parte de esta etapa; falta la revisión de este documento.
 
 ## Problema
 Las fechas se prometen sin saber cuánto trabajo hay comprometido. Datos del 16/11 al 23/12:
@@ -21,13 +22,25 @@ llena, sin hacer más lenta la carga. Después, mostrar qué hay que empezar pri
 | Unidad | Horas de máquina, no cantidad de pedidos |
 | Estimación | Un tamaño aproximado del **pedido completo**, con un toque |
 | Día lleno | Avisa y deja guardar |
-| Asignar a una impresora | No en esta etapa |
+| Horas reales | Se leen del archivo laminado; a mano como alternativa |
+| Asignar a una impresora | Etapa 2 |
 
 ## Datos
 ### `orders` (columnas nuevas)
 - `print_size text null`: `chico`, `mediano`, `grande`, `muy_grande`.
 - `print_hours numeric(6,1) null`, mayor que 0: horas reales. Si está, reemplaza al tamaño.
 - `machine_group text not null default 'multicolor'`: `multicolor` o `cama_grande`.
+
+### `order_plates` (tabla nueva)
+Una fila por placa laminada del pedido. La etapa 2 las usa como trabajos a asignar.
+- `order_id` (se borra con el pedido), `file_name`, `plate_index`, `position`.
+- `copies integer`, 1 por defecto: cuántas veces se imprime esa placa.
+- `print_seconds integer` y `grams numeric`, por copia; `printer_model text null`.
+- `filaments jsonb`: lista de `{type, color, grams}`, con el color en hexadecimal.
+- `thumbnail_path text null`, en el bucket `order-images`; `created_by` (operador).
+
+Lectura y escritura para usuarios autenticados, como `order_images`. Sin acceso para `anon`.
+El archivo original **no se sube**: se lee en el navegador y se guardan solo estos datos.
 
 ### `workshop_capacity` (una sola fila)
 | Campo | Valor inicial |
@@ -40,6 +53,43 @@ llena, sin hacer más lenta la carga. Después, mostrar qué hay que empezar pri
 
 Lectura para usuarios autenticados. Se escribe solo por la RPC `set_workshop_capacity`,
 que exige administrador con PIN, igual que `set_operator_products`. Sin acceso para `anon`.
+
+## Lectura del archivo laminado
+Módulo `src/features/capacity/slicedFile.ts`, sin dependencias nuevas.
+
+**3MF (Bambu Studio, Orca).** Es un ZIP. Se leen `Metadata/slice_info.config` (XML) y las
+miniaturas `Metadata/plate_N.png`, sin descomprimir el resto. Por placa:
+`prediction` (segundos), `weight` (gramos), `printer_model_id` y cada `filament` con
+`type`, `color` y `used_g`.
+
+**G-code.** Se leen solo el principio y el final: `estimated printing time`,
+`filament used [g]`, `filament_type`, `filament_colour` y `printer_model`. Una sola placa, sin
+miniatura.
+
+Comprobado el 23/12 con archivos del taller: 50 de 258 3MF están laminados y traen los datos;
+los 3 G-code también.
+
+**Qué completa**
+- Lista las placas con foto, horas, gramos y colores. Se ajustan las copias o se quita una.
+- `print_hours` = suma de horas × copias. Se puede corregir a mano, y un valor corregido a
+  mano no se pisa al cambiar las placas: se ofrece "Usar X h del archivo".
+- Si el archivo no cubre todo el pedido, la persona corrige las horas. La pantalla lo recuerda
+  con "¿Está todo el pedido?".
+- Tipo de máquina: `cama_grande` si el modelo es Neptune 4 Max u Orange Storm; `multicolor` si
+  es Bambu o Snapmaker. Con un modelo desconocido no cambia nada.
+- Gramos por pieza: solo si el pedido tiene una única pieza y se usa un solo filamento. Se
+  ofrece cargar gramos totales ÷ cantidad con `set_piece_grams`. En los demás casos se
+  muestran, sin asignarlos: una placa puede mezclar piezas.
+- Color: se muestra, pero no se escribe en la pieza. El del laminador muchas veces es el que
+  viene por defecto y no el que se va a usar.
+
+En un pedido nuevo las placas quedan en el borrador y se guardan después de crearlo.
+
+**Mensajes**
+- 3MF sin laminar: "Este archivo no está laminado. Laminalo, guardalo de nuevo y volvé a
+  soltarlo". El tamaño aproximado sigue disponible.
+- Archivo dañado o de otro tipo: "No se pudo leer este archivo".
+- Si falla guardar las placas, el pedido queda guardado y se avisa, como con la seña.
 
 ## Cálculo
 Funciones puras en `src/features/capacity/capacity.ts`; reciben "ahora" como parámetro.
@@ -79,7 +129,9 @@ un pedido Grande (20 h) entra, porque suma 80 h.
 
 ## Pantallas
 **Cargar o editar pedido**
+- "Soltá el archivo laminado" o elegirlo: completa horas y tipo de máquina.
 - Cuatro botones de tamaño, dos de tipo de máquina y un campo opcional de horas reales.
+- Lo mismo se puede hacer después, al editar el pedido, cuando ya esté diseñado.
 - Botón "Sugerida: lunes 4", que completa la fecha. Nunca cambia sola la que ya elegiste.
 - Si la fecha no entra: "El jueves está lleno. Primera fecha libre: lunes 4". Si el motivo es
   el tiempo: "No da el tiempo para el jueves". En los dos casos se puede guardar.
@@ -106,11 +158,13 @@ un pedido Grande (20 h) entra, porque suma 80 h.
 ## Pruebas
 - Unitarias: cada regla del cálculo, topes exactos, pedidos vencidos, domingos, cambio de año,
   edición del propio pedido y capacidad en cero.
-- De pantalla: sugerir, avisar, guardar igual y seguir funcionando si falla el cálculo.
+- Lector: 3MF de una y varias placas, sin laminar, dañado, sin miniatura; G-code con días, horas
+  y varios filamentos. Los archivos de prueba se generan en el test, sin subir modelos de clientes.
+- De pantalla: soltar un archivo, sugerir, avisar, guardar igual y seguir funcionando si falla el cálculo.
 - Base: migración y permisos en una sola llamada que termina en error, para no dejar nada escrito.
 
 ## Puesta en marcha
-1. Aplicar la migración **antes** de publicar la app: la app nueva escribe esas columnas. La
+1. Aplicar la migración **antes** de publicar la app: la app nueva escribe esos datos. La
    versión actual sigue funcionando con la migración aplicada.
 2. Clasificar los pedidos abiertos desde Semana (40 sin terminar al 23/12).
 3. A las 2 o 3 semanas, comparar con las horas reales y ajustar tamaños y uso.
@@ -120,6 +174,16 @@ un pedido Grande (20 h) entra, porque suma 80 h.
 - Muchos pedidos se terminan sin marcar las piezas impresas. Mientras sigan en "Imprimiendo",
   cuentan con todas sus horas, así que la ocupación puede verse más alta que la real.
 
-## Fuera de esta etapa
-Agenda por impresora, reposición de stock del local, recargo por urgencia, recordar el tamaño
-por producto y mostrar plazos en la tienda.
+- Horas y gramos del laminador también son estimaciones.
+
+## Etapa 2 (especificación aparte)
+- Pantalla "Máquinas": qué imprime cada una, cuándo termina y qué colores tiene puestos.
+- "¿Qué pongo ahora?": hasta tres opciones con el motivo, según máquina compatible, filamento
+  disponible, fecha, horario con gente para sacar la pieza y cambios de color.
+- Modo noche, relleno con productos sin stock y registro "Salió bien" / "Falló".
+
+Falta definir el horario con gente en casa y en el local.
+
+## Fuera de alcance
+Leer el estado directo de las impresoras, contratar un programa de granja, recargo por urgencia,
+recordar el tamaño por producto y mostrar plazos en la tienda.
