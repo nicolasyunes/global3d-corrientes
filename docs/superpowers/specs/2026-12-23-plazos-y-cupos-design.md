@@ -30,13 +30,15 @@ llena, sin hacer más lenta la carga. Después, mostrar qué hay que empezar pri
 - `print_size text null`: `chico`, `mediano`, `grande`, `muy_grande`.
 - `print_hours numeric(6,1) null`, mayor que 0: horas reales. Si está, reemplaza al tamaño.
 - `machine_group text not null default 'multicolor'`: `multicolor` o `cama_grande`.
+- `plates_complete boolean not null default true`: falso si todavía falta laminar parte del pedido.
 
 ### `order_plates` (tabla nueva)
 Una fila por placa laminada del pedido. La etapa 2 las usa como trabajos a asignar.
 - `order_id` (se borra con el pedido), `file_name`, `plate_index`, `position`.
 - `copies integer`, 1 por defecto: cuántas veces se imprime esa placa.
 - `print_seconds integer` y `grams numeric`, por copia; `printer_model text null`.
-- `filaments jsonb`: lista de `{type, color, grams}`, con el color en hexadecimal.
+- `filaments jsonb`: lista de `{type, color, grams, filament_color_id}`: material, color en
+  hexadecimal y gramos del archivo, más el filamento del catálogo elegido (puede ser null).
 - `thumbnail_path text null`, en el bucket `order-images`; `created_by` (operador).
 
 Lectura y escritura para usuarios autenticados, como `order_images`. Sin acceso para `anon`.
@@ -73,23 +75,47 @@ los 3 G-code también.
 - Lista las placas con foto, horas, gramos y colores. Se ajustan las copias o se quita una.
 - `print_hours` = suma de horas × copias. Se puede corregir a mano, y un valor corregido a
   mano no se pisa al cambiar las placas: se ofrece "Usar X h del archivo".
-- Si el archivo no cubre todo el pedido, la persona corrige las horas. La pantalla lo recuerda
-  con "¿Está todo el pedido?".
+- Casilla "Falta laminar algo" (`plates_complete`): recuerda corregir las horas a mano y marca la
+  previsión de ese pedido como incompleta.
 - Tipo de máquina: `cama_grande` si el modelo es Neptune 4 Max u Orange Storm; `multicolor` si
   es Bambu o Snapmaker. Con un modelo desconocido no cambia nada.
 - Gramos por pieza: solo si el pedido tiene una única pieza y se usa un solo filamento. Se
   ofrece cargar gramos totales ÷ cantidad con `set_piece_grams`. En los demás casos se
   muestran, sin asignarlos: una placa puede mezclar piezas.
-- Color: se muestra, pero no se escribe en la pieza. El del laminador muchas veces es el que
-  viene por defecto y no el que se va a usar.
+- Color: por cada color del archivo se elige qué filamento del catálogo se va a usar. Se propone
+  el más parecido del mismo material y se confirma con un toque; no se da por elegido solo,
+  porque el laminador muchas veces trae el color por defecto. No se escribe en la pieza.
 
 En un pedido nuevo las placas quedan en el borrador y se guardan después de crearlo.
+
+**Links de MakerWorld.** No se abren ni se descargan desde el admin: el sitio rechazó el acceso
+automático (403 el 23/12) y no encontramos una API pública oficial. El link se guarda como referencia, igual que hoy.
+Se abre en Bambu Studio, se lamina, se guarda y se suelta el archivo.
 
 **Mensajes**
 - 3MF sin laminar: "Este archivo no está laminado. Laminalo, guardalo de nuevo y volvé a
   soltarlo". El tamaño aproximado sigue disponible.
 - Archivo dañado o de otro tipo: "No se pudo leer este archivo".
 - Si falla guardar las placas, el pedido queda guardado y se avisa, como con la seña.
+
+## Previsión de filamento
+Amplía la vista Proyección que ya existe; no crea otra.
+
+- Un pedido **con placas** aporta gramos × copias × parte sin imprimir, por filamento. Sus
+  piezas no se suman además, para no contar dos veces.
+- Un pedido **sin placas** sigue como hoy, con los gramos cargados por pieza.
+- Un color del archivo sin filamento elegido va a "Sin asignar", con sus gramos a la vista.
+- Se mantienen el margen por fallas (10%), el tratamiento de "en espera" y la lista de compra.
+- Filtro nuevo por entrega: próximos 7 días, 14 días o todo. Los atrasados entran siempre.
+- Los pedidos con `plates_complete` en falso o sin ningún peso se listan como "Previsión
+  incompleta", para que el total no parezca exacto cuando no lo es.
+
+**Al cargar el pedido**, debajo de cada color: "Usa 320 g · quedan 600 g libres" o "Faltan 200 g:
+comprar 1 bobina". "Libres" es lo que hay menos lo que ya necesitan los otros pedidos.
+
+El descuento de bobinas abiertas no cambia en esta etapa: sigue saliendo de los gramos por
+pieza. En pedidos con placas que mezclan piezas o colores, los gramos abiertos se corrigen a mano
+hasta que la etapa 2 los descuente con "Salió bien".
 
 ## Cálculo
 Funciones puras en `src/features/capacity/capacity.ts`; reciben "ahora" como parámetro.
@@ -160,6 +186,8 @@ un pedido Grande (20 h) entra, porque suma 80 h.
   edición del propio pedido y capacidad en cero.
 - Lector: 3MF de una y varias placas, sin laminar, dañado, sin miniatura; G-code con días, horas
   y varios filamentos. Los archivos de prueba se generan en el test, sin subir modelos de clientes.
+- Previsión: con y sin placas, sin contar dos veces, copias, avance parcial, color sin asignar y
+  filtro por fecha.
 - De pantalla: soltar un archivo, sugerir, avisar, guardar igual y seguir funcionando si falla el cálculo.
 - Base: migración y permisos en una sola llamada que termina en error, para no dejar nada escrito.
 
@@ -185,5 +213,5 @@ un pedido Grande (20 h) entra, porque suma 80 h.
 Falta definir el horario con gente en casa y en el local.
 
 ## Fuera de alcance
-Leer el estado directo de las impresoras, contratar un programa de granja, recargo por urgencia,
+Descargar modelos desde un link, leer el estado directo de las impresoras, contratar un programa de granja, recargo por urgencia,
 recordar el tamaño por producto y mostrar plazos en la tienda.
