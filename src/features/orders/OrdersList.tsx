@@ -329,7 +329,7 @@ export default function OrdersList() {
       ) : (
         <div className="pn-table" role="table" aria-label="Pedidos">
           <div className="pn-table__head" role="row">
-            <span role="columnheader">Cliente y pedido</span>
+            <span role="columnheader">Pedido y cliente</span>
             <span role="columnheader">Etapa</span>
             <span role="columnheader">Partes</span>
             <span role="columnheader">Posprocesado</span>
@@ -352,14 +352,14 @@ export default function OrdersList() {
                 role="row"
               >
                 <span className="pn-row__who">
-                  <ClientAvatar name={order.customers?.name} />
+                  <ClientAvatar name={order.customers?.name} size="sm" />
                   <span className="pn-row__text">
                     <span className="pn-row__name">
-                      <strong>{order.customers?.name ?? 'Sin cliente'}</strong>
-                      {order.urgent && <UrgentBadge />}
+                      <strong>{orderTitle(order, itemCounts[order.id])}</strong>
                     </span>
-                    <span className="pn-row__title">
-                      {orderTitle(order, itemCounts[order.id])}
+                    <span className="pn-row__client">
+                      {order.customers?.name ?? 'Sin cliente'}
+                      {order.urgent && <UrgentBadge />}
                     </span>
                   </span>
                 </span>

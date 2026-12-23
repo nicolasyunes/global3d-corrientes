@@ -88,11 +88,9 @@ export default function OrdersBoard({
           </span>
         </div>
         <Link to={`/admin/orders/${order.id}`} className="wk-card__title">
-          {order.customers?.name ?? 'Sin cliente'}
-        </Link>
-        <p className="wk-card__sub">
           {orderTitle(order, itemCounts[order.id])}
-        </p>
+        </Link>
+        <p className="wk-card__sub">{order.customers?.name ?? 'Sin cliente'}</p>
         {lane === 'on_hold' && (
           <p className="wk-card__note">{order.waiting_reason}</p>
         )}
