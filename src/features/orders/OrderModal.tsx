@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Icon from '@/components/Icon'
-import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_LABELS } from '@/lib/domain-constants'
+import {
+  ORIGIN_CHANNEL,
+  ORIGIN_CHANNEL_LABELS,
+  PAYMENT_METHOD,
+  PAYMENT_METHOD_LABELS,
+} from '@/lib/domain-constants'
 import { addDaysISO } from './list'
 import { formatMoney } from './format'
 import {
@@ -9,6 +14,7 @@ import {
   buildTitle,
   emptyDraft,
   emptyItem,
+  parseMoney,
   qtyOf,
   validateDraft,
   type DraftErrors,
@@ -27,15 +33,57 @@ import type { OrderRow } from './orders.api'
 import { toISODate } from './validation'
 import { useOperator } from '@/features/operators/operator-context'
 import { listProductTemplates } from '@/features/products/products.api'
-import { findTemplate, type ProductTemplate } from '@/features/products/parts'
+import {
+  findTemplate,
+  productSuggestions,
+  type ProductTemplate,
+} from '@/features/products/parts'
 import { colorSwatch } from '@/features/production/pieces'
+import { AddAttachment, AttachmentGrid } from './attachments'
+import {
+  DEFAULT_WAITING_REASON,
+  FOLLOW_UP_CHOICES,
+  WAITING_REASONS,
+} from './orderFlow'
+import {
+  deleteOrderImage,
+  isPdf,
+  listOrderImages,
+  publicImageUrl,
+  uploadOrderImage,
+  type OrderImageRow,
+} from './orderImages.api'
+import {
+  listPlates,
+  rememberPieceGrams,
+  savePlates,
+} from '@/features/capacity/plates.api'
+import {
+  nextHours,
+  platesGroup,
+  type PlateDraft,
+} from '@/features/capacity/plates'
+import { useWorkLoad } from '@/features/capacity/useWorkLoad'
+import DateAdvice from './DateAdvice'
+import PrintPlan from './PrintPlan'
 import './order-modal.css'
 
 interface OrderModalProps {
   orderId: string | null
   onClose: () => void
-  onSaved: (order: OrderRow) => void
+  onSaved: (order: OrderRow, warning?: string) => void
 }
+
+interface PendingFile {
+  id: string
+  file: File
+  note: string
+  url: string
+}
+
+// One shared value: `plates !== savedPlates` tells if there is something to
+// save.
+const NO_PLATES: PlateDraft[] = []
 
 const QUICK_DATES: [string, number][] = [
   ['Hoy', 0],
@@ -124,8 +172,18 @@ export default function OrderModal({
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [templates, setTemplates] = useState<ProductTemplate[]>([])
   const { current } = useOperator()
+  const [files, setFiles] = useState<PendingFile[]>([])
+  const [savedFiles, setSavedFiles] = useState<OrderImageRow[]>([])
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [plates, setPlates] = useState<PlateDraft[]>(NO_PLATES)
+  const [savedPlates, setSavedPlates] = useState<PlateDraft[]>(NO_PLATES)
+  const [platesError, setPlatesError] = useState(false)
+  const [rememberGrams, setRememberGrams] = useState(false)
+  const load = useWorkLoad()
   const [hits, setHits] = useState<CustomerHit[]>([])
   const [showHits, setShowHits] = useState(false)
+  // Ítem cuyo campo "Producto" muestra sugerencias (null: ninguno).
+  const [productFocus, setProductFocus] = useState<number | null>(null)
   const firstField = useRef<HTMLInputElement>(null)
   const dirty = useRef(false)
   const today = toISODate(new Date())
@@ -138,6 +196,15 @@ export default function OrderModal({
       .then(setTemplates)
       .catch(() => undefined)
     if (!orderId) return
+    void listOrderImages(orderId)
+      .then(setSavedFiles)
+      .catch(() => undefined)
+    void listPlates(orderId)
+      .then((rows) => {
+        setPlates(rows)
+        setSavedPlates(rows)
+      })
+      .catch(() => setPlatesError(true))
     loadDraft(orderId)
       .then(setDraft)
       .catch((err) =>
@@ -151,6 +218,47 @@ export default function OrderModal({
   useEffect(() => {
     if (!loading) firstField.current?.focus()
   }, [loading])
+
+  // Free the local previews of files that were never uploaded.
+  const filesRef = useRef(files)
+  filesRef.current = files
+  useEffect(
+    () => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)),
+    [],
+  )
+
+  function addFiles(list: File[], note: string) {
+    dirty.current = true
+    setFiles((prev) => [
+      ...prev,
+      ...list.map((file) => ({
+        id: crypto.randomUUID(),
+        file,
+        note,
+        url: URL.createObjectURL(file),
+      })),
+    ])
+  }
+
+  function dropFile(id: string) {
+    setFiles((prev) => {
+      const gone = prev.find((f) => f.id === id)
+      if (gone) URL.revokeObjectURL(gone.url)
+      return prev.filter((f) => f.id !== id)
+    })
+  }
+
+  async function deleteSaved(image: OrderImageRow) {
+    if (!window.confirm(`¿Borrar ${image.note ?? 'este archivo'}?`)) return
+    try {
+      await deleteOrderImage(image)
+      setSavedFiles((prev) => prev.filter((row) => row.id !== image.id))
+    } catch (err) {
+      setFileError(
+        err instanceof Error ? err.message : 'No se pudo borrar el archivo.',
+      )
+    }
+  }
 
   // Lock page scroll behind the modal.
   useEffect(() => {
@@ -195,6 +303,18 @@ export default function OrderModal({
   function set<K extends keyof OrderDraft>(key: K, value: OrderDraft[K]) {
     dirty.current = true
     setDraft((d) => ({ ...d, [key]: value }))
+  }
+
+  // The hours and the kind of machine follow the file, unless typed by hand.
+  function changePlates(next: PlateDraft[], fromFile = false) {
+    dirty.current = true
+    const group = fromFile ? platesGroup(next) : null
+    setDraft((d) => ({
+      ...d,
+      printHours: nextHours(d.printHours, plates, next),
+      machineGroup: group ?? d.machineGroup,
+    }))
+    setPlates(next)
   }
 
   function setItem(index: number, patch: Partial<ItemDraft>) {
@@ -262,7 +382,13 @@ export default function OrderModal({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const found = validateDraft(draft)
+    const found = validateDraft(draft, { creating: !editing })
+    // Editing: the deposit is locked, so the over-total error belongs on Total.
+    if (editing && found.deposit && !found.total) {
+      delete found.deposit
+      found.total =
+        'El total no puede ser menor a lo ya cobrado. Anulá un cobro desde el pedido si hace falta.'
+    }
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaving(true)
@@ -271,7 +397,45 @@ export default function OrderModal({
       const order = editing
         ? await updateOrderFromDraft(orderId!, draft, current?.id ?? null)
         : await createOrderFromDraft(draft, current?.id ?? null)
-      onSaved(order)
+      // The order is saved at this point; a failed upload must not block it
+      // (saving again would duplicate the order), so it's reported instead.
+      const failed: string[] = []
+      for (const pending of files) {
+        try {
+          await uploadOrderImage(order.id, pending.file, pending.note)
+        } catch {
+          failed.push(pending.file.name)
+        }
+      }
+      let platesWarning: string | undefined
+      if (plates !== savedPlates) {
+        try {
+          await savePlates(order.id, plates, savedPlates, current?.id ?? null)
+        } catch {
+          platesWarning =
+            'Pedido guardado, pero no se pudieron guardar las placas del archivo. Volvé a soltarlo desde Editar datos.'
+        }
+      }
+      if (rememberGrams && !platesWarning) {
+        try {
+          await rememberPieceGrams(order.id, plates, current?.id ?? null)
+        } catch (err) {
+          platesWarning = `Pedido guardado, pero no se recordó el peso: ${
+            err instanceof Error ? err.message : 'error desconocido'
+          }`
+        }
+      }
+      const uploadWarning = failed.length
+        ? `Pedido guardado, pero no se pudo subir: ${failed.join(', ')}. Subilo desde el pedido.`
+        : undefined
+      const paymentWarning =
+        'paymentWarning' in order ? order.paymentWarning : undefined
+      onSaved(
+        order,
+        [uploadWarning, platesWarning, paymentWarning]
+          .filter(Boolean)
+          .join(' ') || undefined,
+      )
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : 'No se pudo guardar el pedido.',
@@ -393,7 +557,7 @@ export default function OrderModal({
               {draft.items.map((item, index) => (
                 <div key={item.id ?? `new-${index}`} className="omodal__item">
                   <div className="omodal__row">
-                    <div className="omodal__field omodal__field--grow">
+                    <div className="omodal__field omodal__field--grow omodal__combo">
                       <label
                         className="field-label"
                         htmlFor={`om-prod-${index}`}
@@ -403,11 +567,67 @@ export default function OrderModal({
                       <input
                         id={`om-prod-${index}`}
                         className="input"
-                        list="om-products"
+                        autoComplete="off"
                         placeholder="Ej: Vaso texturizado 1 L Boca, trofeo pádel, algo nuevo…"
                         value={item.product}
-                        onChange={(e) => setProduct(index, e.target.value)}
+                        onChange={(e) => {
+                          setProduct(index, e.target.value)
+                          setProductFocus(index)
+                        }}
+                        onFocus={() => setProductFocus(index)}
+                        onBlur={() =>
+                          setTimeout(
+                            () =>
+                              setProductFocus((f) => (f === index ? null : f)),
+                            150,
+                          )
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape' && productFocus === index) {
+                            e.stopPropagation()
+                            setProductFocus(null)
+                          }
+                        }}
                       />
+                      {productFocus === index &&
+                        (() => {
+                          const hits = productSuggestions(
+                            item.product,
+                            templates,
+                            suggestions,
+                          )
+                          return hits.length > 0 ? (
+                            <ul
+                              className="omodal__hits"
+                              role="listbox"
+                              aria-label="Productos sugeridos"
+                            >
+                              {hits.map((hit) => (
+                                <li key={hit.name}>
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => {
+                                      setProduct(index, hit.name)
+                                      setProductFocus(null)
+                                    }}
+                                  >
+                                    <strong>{hit.name}</strong>
+                                    {hit.template && (
+                                      <span className="muted">
+                                        {' '}
+                                        · Guardado
+                                        {hit.template.parts.length
+                                          ? ` · ${hit.template.parts.length} piezas`
+                                          : ''}
+                                      </span>
+                                    )}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null
+                        })()}
                     </div>
                     <div className="omodal__field omodal__field--qty">
                       <label
@@ -474,24 +694,6 @@ export default function OrderModal({
                 <Icon name="plus" size={16} />
                 Agregar otro producto
               </button>
-              <datalist id="om-products">
-                {templates.map((t) => (
-                  <option
-                    key={t.id}
-                    value={t.name}
-                    label={
-                      t.parts.length
-                        ? `Guardado · ${t.parts.length} piezas`
-                        : 'Guardado'
-                    }
-                  />
-                ))}
-                {suggestions
-                  .filter((s) => !findTemplate(s, templates))
-                  .map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-              </datalist>
               <datalist id="om-colors">
                 {[
                   ...new Set(
@@ -509,10 +711,165 @@ export default function OrderModal({
               <h3 className="omodal__step">
                 <span>3</span>Entrega y pago
               </h3>
+              <div
+                className="segmented omodal__confirm"
+                role="group"
+                aria-label="¿Está confirmado?"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!draft.waiting}
+                  onClick={() => set('waiting', false)}
+                >
+                  <Icon name="check" size={16} />
+                  Confirmado
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={draft.waiting}
+                  onClick={() => {
+                    set('waiting', true)
+                    if (!draft.followUpOn)
+                      set('followUpOn', addDaysISO(today, 7))
+                  }}
+                >
+                  <Icon name="alert" size={16} />
+                  En espera
+                </button>
+              </div>
+              {draft.waiting ? (
+                <div className="omodal__waiting">
+                  <p className="omodal__hint">
+                    No entra a producción hasta que lo confirmes. Vuelve a
+                    aparecer en <strong>Hoy</strong> el día que elijas para
+                    revisarlo.
+                  </p>
+                  <div className="chips" role="group" aria-label="Motivo">
+                    {WAITING_REASONS.map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        className="chip"
+                        aria-pressed={
+                          (draft.waitingReason || DEFAULT_WAITING_REASON) ===
+                          reason
+                        }
+                        onClick={() => set('waitingReason', reason)}
+                      >
+                        {reason}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="omodal__row omodal__row--wrap">
+                    <div className="omodal__field">
+                      <label className="field-label" htmlFor="om-follow">
+                        Revisar el
+                      </label>
+                      <input
+                        id="om-follow"
+                        className="input"
+                        type="date"
+                        value={draft.followUpOn}
+                        onChange={(e) => set('followUpOn', e.target.value)}
+                      />
+                    </div>
+                    <div className="chips omodal__quick">
+                      {FOLLOW_UP_CHOICES.map(([label, days]) => {
+                        const value = addDaysISO(today, days)
+                        return (
+                          <button
+                            key={label}
+                            type="button"
+                            className="chip"
+                            aria-pressed={draft.followUpOn === value}
+                            onClick={() => set('followUpOn', value)}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <label className="omodal__flex">
+                  <input
+                    type="checkbox"
+                    checked={draft.flexible}
+                    onChange={(e) => set('flexible', e.target.checked)}
+                  />
+                  <span>
+                    <strong>Sin apuro</strong>
+                    <small>
+                      La fecha es orientativa: se imprime cuando haya tiempo y
+                      no cuenta como atrasado.
+                    </small>
+                  </span>
+                </label>
+              )}
+              {!draft.waiting && (
+                <label className="omodal__flex omodal__flex--urgent">
+                  <input
+                    type="checkbox"
+                    checked={draft.urgent}
+                    onChange={(e) => {
+                      set('urgent', e.target.checked)
+                      if (e.target.checked) set('flexible', false)
+                    }}
+                  />
+                  <span>
+                    <strong>Urgente</strong>
+                    <small>
+                      Aparece primero en Pedidos, arriba de todo, aunque haya
+                      otros atrasados. Sirve para eventos o fechas que no se
+                      pueden mover.
+                    </small>
+                  </span>
+                </label>
+              )}
+              <div className="omodal__post">
+                <span className="field-label">
+                  Posprocesado del pedido, cuando todo esté impreso
+                </span>
+                <div className="chips" role="group" aria-label="Posprocesado">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={draft.ppSand}
+                    onClick={() => set('ppSand', !draft.ppSand)}
+                  >
+                    <Icon name="sand" size={16} />
+                    Lijar
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={draft.ppPaint}
+                    onClick={() => set('ppPaint', !draft.ppPaint)}
+                  >
+                    <Icon name="brush" size={16} />
+                    Pintar
+                  </button>
+                </div>
+              </div>
+              <PrintPlan
+                orderId={orderId}
+                draft={draft}
+                plates={plates}
+                platesError={platesError}
+                onDraft={set}
+                onPlates={changePlates}
+                rememberGrams={rememberGrams}
+                onRememberGrams={setRememberGrams}
+              />
               <div className="omodal__row omodal__row--wrap">
                 <div className="omodal__field">
                   <label className="field-label" htmlFor="om-due">
-                    Fecha de entrega
+                    {draft.waiting
+                      ? 'Fecha estimada (opcional)'
+                      : draft.flexible
+                        ? 'Fecha orientativa'
+                        : 'Fecha de entrega'}
                   </label>
                   <input
                     id="om-due"
@@ -543,6 +900,15 @@ export default function OrderModal({
               {errors.dueDate && (
                 <p className="omodal__err">{errors.dueDate}</p>
               )}
+              {!draft.waiting && !draft.flexible && (
+                <DateAdvice
+                  orderId={orderId}
+                  draft={draft}
+                  load={load.state}
+                  failed={load.failed}
+                  onPick={(date) => set('dueDate', date)}
+                />
+              )}
               <div className="omodal__row omodal__money">
                 <div className="omodal__field">
                   <label className="field-label" htmlFor="om-total">
@@ -568,8 +934,41 @@ export default function OrderModal({
                     className="input"
                     inputMode="decimal"
                     value={draft.deposit}
+                    disabled={editing}
                     onChange={(e) => set('deposit', e.target.value)}
                   />
+                  {editing && (
+                    <p className="omodal__hint">
+                      Los cobros se registran desde el pedido.
+                    </p>
+                  )}
+                  {!editing && (parseMoney(draft.deposit) ?? 0) > 0 && (
+                    <div
+                      className="chips"
+                      role="group"
+                      aria-label="Medio de la seña"
+                    >
+                      {PAYMENT_METHOD.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className="chip"
+                          aria-pressed={draft.depositMethod === m}
+                          onClick={() =>
+                            set(
+                              'depositMethod',
+                              draft.depositMethod === m ? null : m,
+                            )
+                          }
+                        >
+                          {PAYMENT_METHOD_LABELS[m]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {errors.depositMethod && (
+                    <p className="omodal__err">{errors.depositMethod}</p>
+                  )}
                   {errors.deposit && (
                     <p className="omodal__err">{errors.deposit}</p>
                   )}
@@ -587,6 +986,9 @@ export default function OrderModal({
               <h3 className="omodal__step">
                 <span>4</span>Canal y notas
               </h3>
+              <span className="field-label">
+                {editing ? 'Canal' : 'Canal (obligatorio)'}
+              </span>
               <div className="chips" role="group" aria-label="Canal">
                 {ORIGIN_CHANNEL.map((ch) => (
                   <button
@@ -602,6 +1004,9 @@ export default function OrderModal({
                   </button>
                 ))}
               </div>
+              {errors.channel && (
+                <p className="omodal__err">{errors.channel}</p>
+              )}
               <label className="field-label" htmlFor="om-link">
                 Link de referencia (opcional)
               </label>
@@ -624,6 +1029,38 @@ export default function OrderModal({
                 placeholder="Ej: mandó el modelo por WhatsApp, retira el viernes…"
                 value={draft.notes}
                 onChange={(e) => set('notes', e.target.value)}
+              />
+            </section>
+
+            <section className="omodal__section">
+              <h3 className="omodal__step">
+                <span>5</span>Archivos
+                <em className="omodal__optional">opcional</em>
+              </h3>
+              <p className="muted omodal__hint">
+                Foto de referencia, comprobante de la seña, diseño… Se guardan
+                junto con el pedido.
+              </p>
+              <AddAttachment onFiles={addFiles} onError={setFileError} />
+              {fileError && <p className="omodal__err">{fileError}</p>}
+              <AttachmentGrid
+                items={[
+                  ...savedFiles.map((image) => ({
+                    key: image.id,
+                    url: publicImageUrl(image.storage_path),
+                    pdf: isPdf(image.storage_path),
+                    label: image.note,
+                    onRemove: () => void deleteSaved(image),
+                  })),
+                  ...files.map((f) => ({
+                    key: f.id,
+                    url: f.url,
+                    pdf: f.file.type === 'application/pdf',
+                    label: f.note,
+                    pending: true,
+                    onRemove: () => dropFile(f.id),
+                  })),
+                ]}
               />
             </section>
 
@@ -666,10 +1103,14 @@ export default function OrderModal({
               disabled={saving || loading}
             >
               {saving
-                ? 'Guardando…'
-                : editing
-                  ? 'Guardar cambios'
-                  : 'Guardar pedido'}
+                ? files.length
+                  ? 'Guardando y subiendo archivos…'
+                  : 'Guardando…'
+                : `${editing ? 'Guardar cambios' : 'Guardar pedido'}${
+                    files.length
+                      ? ` y ${files.length} archivo${files.length === 1 ? '' : 's'}`
+                      : ''
+                  }`}
             </button>
           </div>
         </footer>
