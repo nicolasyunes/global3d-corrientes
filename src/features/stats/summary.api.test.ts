@@ -32,6 +32,9 @@ vi.mock('./stats.api', () => ({
   deliveredMoments: vi.fn().mockResolvedValue(new Map([['o1', '2026-10-08T12:00:00Z']])),
 }))
 
+const listCashEntries = vi.hoisted(() => vi.fn())
+vi.mock('@/features/cash/cash.api', () => ({ listCashEntries }))
+
 import { loadSummary } from './summary.api'
 
 const RANGE = { from: new Date(2026, 9, 1), to: new Date(2026, 10, 1) }
@@ -39,6 +42,7 @@ const CMP = { from: new Date(2026, 8, 1), to: new Date(2026, 9, 1) }
 
 describe('loadSummary', () => {
   beforeEach(() => {
+    listCashEntries.mockReset().mockResolvedValue([])
     h.calls.length = 0
     for (const k of Object.keys(h.data)) delete h.data[k]
     for (const k of Object.keys(h.errors)) delete h.errors[k]
@@ -62,37 +66,28 @@ describe('loadSummary', () => {
     expect(out.orders[0]).not.toHaveProperty('order_items')
   })
 
-  it('cobros de pedidos, ventas directas y filamento con su origen', async () => {
-    h.data.transactions = [
-      { id: 't1', type: '3d_service', amount: 3000, method: 'cash', transacted_at: '2026-10-02T10:00:00Z' },
-      { id: 't2', type: 'product_sale', amount: 800, method: null, transacted_at: '2026-10-03T10:00:00Z' },
-    ]
-    h.data.filament_sales = [
-      { id: 'f1', total: 12000, payment: 'transfer', created_at: '2026-10-04T10:00:00Z' },
-    ]
+  it('los cobros salen de los ingresos de caja con su origen', async () => {
+    listCashEntries.mockResolvedValue([
+      { at: '2026-10-02T10:00:00Z', source: 'order_payment', ref_id: 't1', order_id: 'o1', label: 'Seña · X', method: 'cash', amount: 3000, operator_id: null },
+      { at: '2026-10-03T10:00:00Z', source: 'sale', ref_id: 's1', order_id: null, label: 'Venta · Y', method: null, amount: 800, operator_id: null },
+      { at: '2026-10-04T10:00:00Z', source: 'filament', ref_id: 'f1', order_id: null, label: 'Filamento · Z', method: 'transfer', amount: 12000, operator_id: null },
+    ])
     const out = await loadSummary(RANGE, null)
     expect(out.payments).toEqual([
       { id: 't1', amount: 3000, method: 'cash', at: '2026-10-02T10:00:00Z', source: 'order' },
-      { id: 't2', amount: 800, method: null, at: '2026-10-03T10:00:00Z', source: 'direct' },
+      { id: 's1', amount: 800, method: null, at: '2026-10-03T10:00:00Z', source: 'direct' },
       { id: 'f1', amount: 12000, method: 'transfer', at: '2026-10-04T10:00:00Z', source: 'filament' },
     ])
   })
 
-  it('excluye anuladas y pide desde el comienzo del período de comparación', async () => {
+  it('pide los ingresos desde el comienzo del período de comparación', async () => {
     await loadSummary(RANGE, CMP)
-    const tx = h.calls.find((c) => c.table === 'transactions')!
-    expect(tx.filters).toContainEqual(['is', 'voided_at', null])
-    expect(tx.filters).toContainEqual(['gte', 'transacted_at', CMP.from.toISOString()])
-    expect(tx.filters).toContainEqual(['lt', 'transacted_at', RANGE.to.toISOString()])
-    const fs = h.calls.find((c) => c.table === 'filament_sales')!
-    expect(fs.filters).toContainEqual(['is', 'voided_at', null])
-    expect(fs.filters).toContainEqual(['gte', 'created_at', CMP.from.toISOString()])
+    expect(listCashEntries).toHaveBeenCalledWith(CMP.from, RANGE.to)
   })
 
   it('sin comparación pide desde el comienzo del período', async () => {
     await loadSummary(RANGE, null)
-    const tx = h.calls.find((c) => c.table === 'transactions')!
-    expect(tx.filters).toContainEqual(['gte', 'transacted_at', RANGE.from.toISOString()])
+    expect(listCashEntries).toHaveBeenCalledWith(RANGE.from, RANGE.to)
   })
 
   it('devuelve las entregas reales', async () => {
@@ -100,18 +95,8 @@ describe('loadSummary', () => {
     expect(out.deliveredAt.get('o1')).toBe('2026-10-08T12:00:00Z')
   })
 
-  it('pagina los cobros: 1001 transacciones llegan completas', async () => {
-    h.data.transactions = Array.from({ length: 1001 }, (_, i) => ({
-      id: `t${i}`, type: '3d_service', amount: 1, method: 'cash', transacted_at: '2026-10-02T10:00:00Z',
-    }))
-    const out = await loadSummary(RANGE, null)
-    expect(out.payments).toHaveLength(1001)
-    expect(out.payments[1000].id).toBe('t1000')
-    expect(h.calls.filter((c) => c.table === 'transactions')).toHaveLength(2)
-  })
-
   it('un error de la base rechaza con su mensaje', async () => {
-    h.errors.transactions = 'boom'
+    h.errors.orders = 'boom'
     await expect(loadSummary(RANGE, null)).rejects.toThrow('boom')
   })
 })

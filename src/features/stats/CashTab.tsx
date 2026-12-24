@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { methodTotals } from '@/features/cash/cash'
 import { money } from '@/features/filaments/filaments'
 import { PAYMENT_METHOD_LABELS } from '@/lib/domain-constants'
 import { useOperator } from '@/features/operators/operator-context'
@@ -188,6 +189,16 @@ function Body({
   const sp = salesSummary(prev.sales)
   const dl = deliveredSummary(curr.delivered)
   const dp = deliveredSummary(prev.delivered)
+  const byMethod = (rows: StatsData['cash']) => {
+    const t = Object.fromEntries(methodTotals(rows).map((r) => [r.key, r.amount]))
+    return {
+      cash: t.cash,
+      transfer: t.transfer + t.mercadopago,
+      other: t.uala + t.brubank + t.other,
+    }
+  }
+  const mc = byMethod(curr.cash)
+  const mp = byMethod(prev.cash)
   const exits = exitsByReason(curr.log)
   const people = exitsByPerson(curr.log, curr.sales)
   const top = topColors(curr.sales)
@@ -204,17 +215,17 @@ function Body({
           kind={kind}
         />
         <Tile
-          label="Efectivo esperado"
-          value={money(s.cash + dl.cash)}
-          curr={s.cash + dl.cash}
-          prev={sp.cash + dp.cash}
+          label="Efectivo cobrado"
+          value={money(mc.cash)}
+          curr={mc.cash}
+          prev={mp.cash}
           kind={kind}
         />
         <Tile
-          label="Transferencias esperadas"
-          value={money(s.transfer + dl.transfer)}
-          curr={s.transfer + dl.transfer}
-          prev={sp.transfer + dp.transfer}
+          label="Transferencias cobradas"
+          value={money(mc.transfer)}
+          curr={mc.transfer}
+          prev={mp.transfer}
           kind={kind}
         />
         <Tile
@@ -235,12 +246,13 @@ function Body({
         />
       </div>
       <p className="st-hint">
-        Efectivo y transferencias suman ventas de filamento y ventas directas (Mercado Pago
-        cuenta como transferencia). Los pedidos no tienen forma de cobro cargada.
+        Cobrado = señas y saldos de pedidos, ventas de mostrador y filamento, el día que entró
+        la plata (Mercado Pago cuenta como transferencia). El detalle hora por hora está en
+        Ventas → Caja.
       </p>
-      {dl.other > 0 && (
+      {mc.other > 0 && (
         <p className="st-hint">
-          Otros / sin forma de cobro: <strong className="num">{money(dl.other)}</strong>
+          Otros medios (Ualá, Brubank, otros): <strong className="num">{money(mc.other)}</strong>
         </p>
       )}
 

@@ -26,6 +26,9 @@ vi.mock('@/lib/supabase', () => ({ supabase: { from: h.from } }))
 const listSales = vi.hoisted(() => vi.fn())
 vi.mock('@/features/sales/sales.api', () => ({ listSales }))
 
+const listCashEntries = vi.hoisted(() => vi.fn())
+vi.mock('@/features/cash/cash.api', () => ({ listCashEntries }))
+
 import { loadStats, STATS_LOG_KINDS } from './stats.api'
 
 const RANGE = { from: new Date(2026, 9, 6), to: new Date(2026, 9, 13) }
@@ -33,6 +36,7 @@ const RANGE = { from: new Date(2026, 9, 6), to: new Date(2026, 9, 13) }
 describe('loadStats', () => {
   beforeEach(() => {
     listSales.mockReset().mockResolvedValue([])
+    listCashEntries.mockReset().mockResolvedValue([])
     h.calls.length = 0
     for (const k of Object.keys(h.data)) delete h.data[k]
   })
@@ -55,5 +59,12 @@ describe('loadStats', () => {
     const { delivered } = await loadStats(RANGE)
     expect(listSales).toHaveBeenCalledWith(RANGE.from, RANGE.to)
     expect(delivered.map((r) => r.id)).toEqual(['s1'])
+  })
+
+  it('trae los ingresos de caja del período', async () => {
+    listCashEntries.mockResolvedValue([{ ref_id: 't1', amount: 500, method: 'cash' }])
+    const { cash } = await loadStats(RANGE)
+    expect(listCashEntries).toHaveBeenCalledWith(RANGE.from, RANGE.to)
+    expect(cash).toHaveLength(1)
   })
 })

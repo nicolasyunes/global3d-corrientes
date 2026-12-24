@@ -194,3 +194,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.sales-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
