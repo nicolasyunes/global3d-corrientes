@@ -37,7 +37,6 @@ export function ProductCard({
           <Img
             src={card.image}
             alt={`${f.name} · ${card.label}`}
-            label={`${f.name} ${card.label}`}
           />
         </div>
         <div className="card-body">
@@ -61,7 +60,7 @@ export function ProductCard({
   return (
     <Link to={`/p/${f.slug}`} className="card">
       <div className="media">
-        <Img src={familyImage(f)} alt={f.name} label={f.name} />
+        <Img src={familyImage(f)} alt={f.name} />
       </div>
       <div className="card-body">
         <AvailabilityBadge

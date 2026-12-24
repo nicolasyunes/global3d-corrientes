@@ -95,7 +95,7 @@
       "destination": "/tienda/index.html"
     },
     {
-      "source": "/((?!herramientas/|tienda/|api/).*)",
+      "source": "/((?!herramientas/|tienda/|api/|_vercel/).*)",
       "destination": "/taller.html"
     }
   ]
