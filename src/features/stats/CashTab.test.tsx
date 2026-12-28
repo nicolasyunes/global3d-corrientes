@@ -32,8 +32,14 @@ const current = {
     { id: 't1', kind: 'product', at: '2026-10-07T18:00:00Z', exact: true, customerName: null, productLabel: 'Llavero', amount: 8000, method: 'transfer', href: null },
     { id: 't2', kind: 'product', at: '2026-10-07T19:00:00Z', exact: true, customerName: null, productLabel: 'Imán', amount: 2500, method: 'uala', href: null },
   ],
+  cash: [
+    { at: '2026-10-07T10:00:00Z', source: 'order_payment', ref_id: 'p1', order_id: 'o1', label: 'Seña · Trofeo', method: 'cash', amount: 20000, operator_id: null },
+    { at: '2026-10-08T13:30:00Z', source: 'filament', ref_id: 's1', order_id: null, label: 'Filamento · Rojo', method: 'cash', amount: 24000, operator_id: null },
+    { at: '2026-10-07T18:00:00Z', source: 'sale', ref_id: 't1', order_id: null, label: 'Venta · Llavero', method: 'transfer', amount: 8000, operator_id: null },
+    { at: '2026-10-07T19:00:00Z', source: 'sale', ref_id: 't2', order_id: null, label: 'Venta · Imán', method: 'uala', amount: 2500, operator_id: null },
+  ],
 }
-const empty = { sales: [], log: [], delivered: [] }
+const empty = { sales: [], log: [], delivered: [], cash: [] }
 
 async function renderPage() {
   render(
@@ -65,14 +71,14 @@ describe('CashTab', () => {
         .map((el) => el.closest('.st-tile'))
         .find(Boolean) as HTMLElement
     expect(within(tile('Ventas de filamento')).getByText('$24.000')).toBeInTheDocument()
-    expect(within(tile('Efectivo esperado')).getByText('$24.000')).toBeInTheDocument()
-    expect(within(tile('Transferencias esperadas')).getByText('$8.000')).toBeInTheDocument()
+    expect(within(tile('Efectivo cobrado')).getByText('$44.000')).toBeInTheDocument()
+    expect(within(tile('Transferencias cobradas')).getByText('$8.000')).toBeInTheDocument()
     expect(within(tile('Pedidos entregados')).getByText('1')).toBeInTheDocument()
   })
 
   it('muestra el monto de otros / sin forma de cobro y la etiqueta en la tabla', async () => {
     await renderPage()
-    expect(screen.getByText(/Otros \/ sin forma de cobro/)).toHaveTextContent('$2.500')
+    expect(screen.getByText(/Otros medios/)).toHaveTextContent('$2.500')
     const table = screen.getByRole('table', { name: 'Entregados' })
     expect(within(table).getByText('Ualá')).toBeInTheDocument()
   })

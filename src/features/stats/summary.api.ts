@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { listCashEntries } from '@/features/cash/cash.api'
 import { deliveredMoments } from './stats.api'
 import { pageAll } from './paging'
 import type { Range } from './stats'
@@ -40,52 +41,23 @@ async function allOrders(): Promise<SummaryOrder[]> {
 // Orders are read whole (tens a month; "Por cobrar" and "clientes nuevos" need
 // the history). Payments and sales only from the oldest day any card needs.
 export async function loadSummary(range: Range, cmp: Range | null): Promise<SummaryData> {
-  const since = (cmp && cmp.from.getTime() < range.from.getTime() ? cmp.from : range.from).toISOString()
-  const until = range.to.toISOString()
+  const since = cmp && cmp.from.getTime() < range.from.getTime() ? cmp.from : range.from
 
-  const [orders, tx, filament, deliveredAt] = await Promise.all([
+  // Cobros de pedidos, ventas sin pedido (mostrador y Mercado Libre) y filamento,
+  // de la misma fuente que la Caja.
+  const [orders, entries, deliveredAt] = await Promise.all([
     allOrders(),
-    pageAll((from, to) =>
-      supabase
-        .from('transactions')
-        .select('id, type, amount, method, transacted_at')
-        .in('type', ['3d_service', 'product_sale'])
-        .is('voided_at', null)
-        .gte('transacted_at', since)
-        .lt('transacted_at', until)
-        .order('transacted_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to),
-    ),
-    pageAll((from, to) =>
-      supabase
-        .from('filament_sales')
-        .select('id, total, payment, created_at')
-        .is('voided_at', null)
-        .gte('created_at', since)
-        .lt('created_at', until)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to),
-    ),
+    listCashEntries(since, range.to),
     deliveredMoments(),
   ])
 
-  const payments: SummaryPayment[] = [
-    ...tx.map((t): SummaryPayment => ({
-      id: t.id,
-      amount: t.amount,
-      method: t.method,
-      at: t.transacted_at,
-      source: t.type === '3d_service' ? 'order' : 'direct',
-    })),
-    ...filament.map((s): SummaryPayment => ({
-      id: s.id,
-      amount: s.total ?? 0,
-      method: s.payment,
-      at: s.created_at,
-      source: 'filament',
-    })),
-  ]
+  const SOURCE = { order_payment: 'order', sale: 'direct', filament: 'filament' } as const
+  const payments: SummaryPayment[] = entries.map((e) => ({
+    id: e.ref_id,
+    amount: e.amount,
+    method: e.method,
+    at: e.at,
+    source: SOURCE[e.source],
+  }))
   return { orders, payments, deliveredAt }
 }

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import CashTab from '@/features/cash/CashTab'
 import { useOperator } from '@/features/operators/operator-context'
 import { periodRange, type PeriodKind } from '@/features/stats/stats'
 import {
@@ -43,7 +45,7 @@ function stamp(iso: string, withDate: boolean): string {
 }
 
 // Ventas: every sale from every channel, with filters and totals.
-export default function SalesPage() {
+function SalesList() {
   const { operators, byId } = useOperator()
   const [period, setPeriod] = useState<PeriodKind>('today')
   const [custom, setCustom] = useState({ from: todayIso(), to: todayIso() })
@@ -79,9 +81,8 @@ export default function SalesPage() {
   const set = (p: Partial<SaleFilters>) => setFilters((f) => ({ ...f, ...p }))
 
   return (
-    <section className="page sales-page">
-      <header className="sales-page__head">
-        <h1>Ventas</h1>
+    <>
+      <div className="sales-page__actions">
         <button
           type="button"
           className="btn btn--primary"
@@ -89,7 +90,7 @@ export default function SalesPage() {
         >
           Nueva venta
         </button>
-      </header>
+      </div>
 
       <div className="chips" role="group" aria-label="Período">
         {PERIODS.map((p) => (
@@ -275,6 +276,38 @@ export default function SalesPage() {
           }}
         />
       )}
+    </>
+  )
+}
+
+const TABS = [
+  { id: 'ventas', label: 'Ventas' },
+  { id: 'caja', label: 'Caja' },
+] as const
+
+// Ventas tiene dos pestañas; la elegida vive en la URL (?tab=caja).
+export default function SalesPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'caja' ? 'caja' : 'ventas'
+  return (
+    <section className="page sales-page">
+      <header className="sales-page__head">
+        <h1>Ventas</h1>
+        <div className="chips" role="group" aria-label="Sección">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="chip"
+              aria-pressed={tab === t.id}
+              onClick={() => setParams(t.id === 'ventas' ? {} : { tab: t.id })}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      {tab === 'caja' ? <CashTab /> : <SalesList />}
     </section>
   )
 }
