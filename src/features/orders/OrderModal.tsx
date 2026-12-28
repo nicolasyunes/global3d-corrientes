@@ -14,6 +14,7 @@ import {
   buildTitle,
   emptyDraft,
   emptyItem,
+  filledItems,
   parseMoney,
   qtyOf,
   validateDraft,
@@ -65,6 +66,11 @@ import {
 } from '@/features/capacity/plates'
 import { useWorkLoad } from '@/features/capacity/useWorkLoad'
 import DateAdvice from './DateAdvice'
+import {
+  plannedPlates,
+  type ProductPlate,
+} from '@/features/capacity/productPlates'
+import { listProductPlates } from '@/features/capacity/productPlates.api'
 import PrintPlan from './PrintPlan'
 import './order-modal.css'
 
@@ -179,6 +185,12 @@ export default function OrderModal({
   const [savedPlates, setSavedPlates] = useState<PlateDraft[]>(NO_PLATES)
   const [platesError, setPlatesError] = useState(false)
   const [rememberGrams, setRememberGrams] = useState(false)
+  const [productPlates, setProductPlates] = useState(
+    () => new Map<string, ProductPlate[]>(),
+  )
+  // Once someone touches the plates, they stop following the products.
+  const ownPlates = useRef(false)
+  const autoIds = useRef(new Set<string>())
   const load = useWorkLoad()
   const [hits, setHits] = useState<CustomerHit[]>([])
   const [showHits, setShowHits] = useState(false)
@@ -194,6 +206,9 @@ export default function OrderModal({
       .catch(() => undefined)
     void listProductTemplates()
       .then(setTemplates)
+      .catch(() => undefined)
+    void listProductPlates()
+      .then(setProductPlates)
       .catch(() => undefined)
     if (!orderId) return
     void listOrderImages(orderId)
@@ -307,7 +322,17 @@ export default function OrderModal({
 
   // The hours and the kind of machine follow the file, unless typed by hand.
   function changePlates(next: PlateDraft[], fromFile = false) {
+    // A file dropped on this order replaces what came from the products.
+    const auto = autoIds.current
+    const added = fromFile && next.some((p) => !auto.has(p.id))
+    const kept = added ? next.filter((p) => !auto.has(p.id)) : next
+    ownPlates.current = true
+    autoIds.current = new Set()
     dirty.current = true
+    applyPlates(kept, fromFile)
+  }
+
+  function applyPlates(next: PlateDraft[], fromFile: boolean) {
     const group = fromFile ? platesGroup(next) : null
     setDraft((d) => ({
       ...d,
@@ -316,6 +341,31 @@ export default function OrderModal({
     }))
     setPlates(next)
   }
+
+  const planned = filledItems(draft.items).map((i) => ({
+    product: i.product,
+    productId: i.productId,
+    quantity: qtyOf(i),
+  }))
+  const plannedKey = planned
+    .map((i) => `${i.productId ?? ''}:${i.quantity}`)
+    .join()
+
+  // A new order takes its plates from its products as they are picked.
+  useEffect(() => {
+    if (editing || ownPlates.current) return
+    const next = plannedPlates(planned, productPlates)
+    autoIds.current = new Set(next.map((p) => p.id))
+    if (next.length || plates.length) applyPlates(next, true)
+    // Only a change of products or quantities rebuilds them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plannedKey, productPlates])
+
+  // For a saved order (or one typed before its plates existed): on demand.
+  const offered =
+    editing && !loading && !platesError && plates.length === 0
+      ? plannedPlates(planned, productPlates)
+      : []
 
   function setItem(index: number, patch: Partial<ItemDraft>) {
     dirty.current = true
@@ -852,6 +902,16 @@ export default function OrderModal({
                   </button>
                 </div>
               </div>
+              {offered.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => changePlates(offered, true)}
+                >
+                  <Icon name="layers" size={16} />
+                  Usar las placas del producto
+                </button>
+              )}
               <PrintPlan
                 orderId={orderId}
                 draft={draft}

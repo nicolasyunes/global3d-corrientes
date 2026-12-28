@@ -1417,6 +1417,54 @@ export type Database = {
         }
         Relationships: []
       }
+      product_plates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          filaments: Json
+          grams: number
+          id: string
+          plate_index: number
+          position: number
+          print_seconds: number
+          printer_model: string | null
+          product_id: string
+          thumbnail_path: string | null
+          units_per_plate: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          filaments?: Json
+          grams?: number
+          id?: string
+          plate_index?: number
+          position?: number
+          print_seconds: number
+          printer_model?: string | null
+          product_id: string
+          thumbnail_path?: string | null
+          units_per_plate?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          filaments?: Json
+          grams?: number
+          id?: string
+          plate_index?: number
+          position?: number
+          print_seconds?: number
+          printer_model?: string | null
+          product_id?: string
+          thumbnail_path?: string | null
+          units_per_plate?: number
+        }
+        Relationships: []
+      }
       products: {
         Row: {
           id: string

@@ -88,6 +88,7 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Semana muestra la ocupación y los pedidos sin tamaño; Hoy ordena la cola por "empezar hasta".
 - **Máquinas** (`/admin/maquinas`): qué imprime cada una y qué poner en las libres (`recommend.ts`, pura), con modo noche y relleno de productos sin stock. `print_jobs` se escribe solo con `start_print_job` / `finish_print_job`: "Salió bien" descuenta el filamento de la placa y avanza el pedido, o suma stock.
 - Un pedido con placas se proyecta por placa y no por gramos de pieza, para no contar dos veces; tampoco se descuenta dos veces (`consume_printed_filament`).
+- El archivo laminado también se carga una vez en la ficha del producto (`product_plates`, con unidades por placa). Un pedido nuevo copia esas placas solo si todos sus ítems las tienen; a uno ya guardado y sin placas se le ofrece "Usar las placas del producto". Migración `*_product_plates.sql`.
 - Migración `*_print_planning.sql`; pruebas en `supabase/checks/print_planning_checks.sql`. Especificaciones en `docs/superpowers/specs/2026-12-23-*`.
 
 ## Pendientes

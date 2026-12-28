@@ -22,6 +22,10 @@ const {
   saveProductPartsMock: vi.fn(),
 }))
 
+vi.mock('@/features/capacity/productPlates.api', () => ({
+  listProductPlates: vi.fn().mockResolvedValue(new Map()),
+  saveProductPlates: vi.fn(),
+}))
 vi.mock('@/features/operators/operator-context', () => ({
   useOperator: () => ({
     current: { id: 'op-1', name: 'nicolas' },

@@ -44,7 +44,7 @@ import { filledItems, type OrderDraft } from './orderDraft'
 import { publicImageUrl } from './orderImages.api'
 import './print-plan.css'
 
-function PlateThumb({ plate }: { plate: PlateDraft }) {
+export function PlateThumb({ plate }: { plate: PlateDraft }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!plate.thumbnail) {
@@ -72,7 +72,7 @@ function findColor(lines: readonly FilamentLine[], id: string | null) {
   return null
 }
 
-function ColorRow({
+export function ColorRow({
   color,
   lines,
   others,

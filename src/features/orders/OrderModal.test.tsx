@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -64,6 +65,10 @@ const { templatesMock } = vi.hoisted(() => ({ templatesMock: vi.fn() }))
 vi.mock('@/features/products/products.api', () => ({
   listProductTemplates: templatesMock,
 }))
+const productPlatesMock = vi.hoisted(() => vi.fn())
+vi.mock('@/features/capacity/productPlates.api', () => ({
+  listProductPlates: productPlatesMock,
+}))
 vi.mock('@/features/operators/operator-context', () => ({
   useOperator: () => ({ current: { id: 'op-1' } }),
 }))
@@ -73,6 +78,7 @@ import OrderModal from './OrderModal'
 import { emptyDraft, emptyItem } from './orderDraft'
 
 beforeEach(() => {
+  productPlatesMock.mockResolvedValue(new Map())
   vi.clearAllMocks()
   templatesMock.mockResolvedValue([])
   configMock.mockResolvedValue(DEFAULT_CONFIG)
@@ -134,6 +140,56 @@ describe('OrderModal — producto', () => {
     expect(
       screen.queryByRole('listbox', { name: 'Productos sugeridos' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('OrderModal — placas del producto', () => {
+  it('al elegir el producto trae sus placas y horas, según la cantidad', async () => {
+    templatesMock.mockResolvedValue([
+      {
+        id: 'p-boca',
+        name: 'Vaso Boca',
+        basePrice: null,
+        imageUrl: null,
+        parts: [],
+      },
+    ])
+    productPlatesMock.mockResolvedValue(
+      new Map([
+        [
+          'p-boca',
+          [
+            {
+              id: 'pp',
+              saved: true,
+              fileName: 'vaso.3mf',
+              plateIndex: 1,
+              copies: 1,
+              doneCopies: 0,
+              seconds: 3600,
+              grams: 100,
+              printerModel: null,
+              filaments: [],
+              thumbnail: null,
+              thumbnailPath: null,
+              units: 4,
+            },
+          ],
+        ],
+      ]),
+    )
+    render(<OrderModal orderId={null} onClose={vi.fn()} onSaved={vi.fn()} />)
+    await waitFor(() => expect(productPlatesMock).toHaveBeenCalled())
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('Producto'), {
+      target: { value: 'Vaso Boca' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Cant/), {
+      target: { value: '10' },
+    })
+    expect(await screen.findByText('Placa 1')).toBeInTheDocument()
+    expect(screen.getByLabelText('Copias')).toHaveValue(3)
+    expect(screen.getByLabelText('Horas reales')).toHaveValue('3')
   })
 })
 

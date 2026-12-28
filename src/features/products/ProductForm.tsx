@@ -16,6 +16,12 @@ import {
   type ProductImageRow,
   type ProductRow,
 } from './products.api'
+import type { ProductPlate } from '@/features/capacity/productPlates'
+import {
+  listProductPlates,
+  saveProductPlates,
+} from '@/features/capacity/productPlates.api'
+import ProductPlates from './ProductPlates'
 import { cleanParts, newPartDraft, partQty, type PartDraft } from './parts'
 import {
   buildProductPatch,
@@ -203,6 +209,26 @@ export default function ProductForm() {
   const [loadedStock, setLoadedStock] = useState<number | null>(null)
   const [parts, setParts] = useState<PartDraft[]>([])
   const [errors, setErrors] = useState<FieldErrors>({})
+  const [plates, setPlates] = useState<ProductPlate[]>([])
+  // null until loaded (or if it fails): then they are neither shown nor saved.
+  const [savedPlates, setSavedPlates] = useState<ProductPlate[] | null>(
+    isEdit ? null : [],
+  )
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    listProductPlates(id)
+      .then((all) => {
+        if (cancelled) return
+        const rows = all.get(id) ?? []
+        setPlates(rows)
+        setSavedPlates(rows)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [id])
   const [images, setImages] = useState<ProductImageRow[]>([])
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -386,6 +412,24 @@ export default function ProductForm() {
           ? await updateProduct(id, patch)
           : await createProduct(patch)
       await saveProductParts(saved.id, cleanParts(parts))
+      if (savedPlates && plates !== savedPlates) {
+        try {
+          await saveProductPlates(
+            saved.id,
+            plates,
+            savedPlates,
+            current?.id ?? null,
+          )
+        } catch (err) {
+          setSubmitError(
+            `El producto se guardó, pero no se pudo guardar el archivo laminado${
+              err instanceof Error ? `: ${err.message}` : '.'
+            }`,
+          )
+          if (!isEdit) navigate(`/admin/productos/${saved.id}`)
+          return
+        }
+      }
       if (isAdmin && loadedPrices) {
         try {
           await saveChannelPrices(saved.id, channels, loadedPrices.draft)
@@ -597,6 +641,21 @@ export default function ProductForm() {
           </p>
           <PartsEditor parts={parts} onChange={setParts} />
         </section>
+
+        {savedPlates && (
+          <section className="card">
+            <div className="card__head">
+              <h2 className="card__title">Archivo laminado</h2>
+              <span className="muted pform__optional">opcional</span>
+            </div>
+            <p className="muted pform__hint">
+              Se carga una vez. Los pedidos de este producto toman de acá las
+              horas, los gramos y los colores. “Unidades” es cuántos productos
+              salen de imprimir la placa una vez.
+            </p>
+            <ProductPlates plates={plates} onChange={setPlates} />
+          </section>
+        )}
 
         <section className="card">
           <div className="card__head">
