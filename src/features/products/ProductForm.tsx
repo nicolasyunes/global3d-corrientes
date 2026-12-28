@@ -45,6 +45,7 @@ import {
   listShopFamilies,
   saveProductShopLink,
 } from './shopLink.api'
+import { parseMoney } from '@/features/orders/orderDraft'
 import ChannelPriceFields from './ChannelPriceFields'
 import {
   channelPriceError,
@@ -263,6 +264,9 @@ export default function ProductForm() {
     }
   }, [id])
   const [shipBox, setShipBox] = useState('')
+  // Dónde se vende (web / MercadoLibre / Instagram) y costo de fabricación.
+  const [sell, setSell] = useState({ web: true, ml: true, instagram: true })
+  const [unitCost, setUnitCost] = useState('')
   const [boxes, setBoxes] = useState<ShipBox[]>([])
   useEffect(() => {
     getCorreoConfig()
@@ -338,6 +342,12 @@ export default function ProductForm() {
         }
         setDraft(draftFromProduct(product))
         setShipBox(product.ship_box ?? '')
+        setSell({
+          web: product.sell_web !== false,
+          ml: product.sell_ml !== false,
+          instagram: product.sell_instagram !== false,
+        })
+        setUnitCost(product.unit_cost == null ? '' : String(product.unit_cost))
         setLoadedStock(product.stock_quantity)
         setImages(imgs)
         setParts(
@@ -381,6 +391,14 @@ export default function ProductForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (
+      isAdmin &&
+      unitCost.trim() !== '' &&
+      !((parseMoney(unitCost) ?? -1) >= 0)
+    ) {
+      setSubmitError('El costo tiene que ser un número de 0 en adelante.')
+      return
+    }
     const nextErrors = validateProduct(draft)
     const shopProblem =
       shopStatus === 'ready'
@@ -404,6 +422,11 @@ export default function ProductForm() {
           isAdmin,
         ),
         ship_box: shipBox || null,
+        sell_web: sell.web,
+        sell_ml: sell.ml,
+        sell_instagram: sell.instagram,
+        // El costo lo ve y lo cambia solo el admin.
+        ...(isAdmin ? { unit_cost: parseMoney(unitCost) } : {}),
         // Queda en el historial quién lo creó o cambió.
         updated_by: current?.id ?? null,
       }
@@ -621,6 +644,63 @@ export default function ProductForm() {
               onChange={(e) => setField('description', e.target.value)}
             />
           </div>
+        </section>
+
+        <section className="card">
+          <div className="card__head">
+            <h2 className="card__title">Dónde se vende</h2>
+          </div>
+          <div className="pform__row">
+            {(
+              [
+                ['web', 'Tienda web'],
+                ['ml', 'MercadoLibre'],
+                ['instagram', 'Instagram'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="pform__switch">
+                <input
+                  type="checkbox"
+                  checked={sell[key]}
+                  onChange={(e) =>
+                    setSell((v) => ({ ...v, [key]: e.target.checked }))
+                  }
+                />
+                <span className="pform__switch-track" aria-hidden="true" />
+                <span>
+                  <strong>{label}</strong>
+                  <small>
+                    {sell[key] ? 'Se vende acá' : 'No se vende acá'}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="muted pform__hint">
+            Al desmarcar MercadoLibre, la publicación se pausa en ese momento;
+            al volver a marcarlo, se reactiva. Desmarcar la tienda web lo saca
+            del catálogo público. El local y WhatsApp no cambian.
+          </p>
+          {isAdmin && (
+            <div>
+              <label className="field-label" htmlFor="product-cost">
+                Costo de fabricación ($)
+              </label>
+              <input
+                id="product-cost"
+                className="input num"
+                inputMode="decimal"
+                placeholder="Para calcular tu margen"
+                value={unitCost}
+                onChange={(e) => setUnitCost(e.target.value)}
+              />
+              <p className="muted pform__hint">
+                Material, luz y desgaste por unidad (la calculadora te lo da).
+                Solo lo ve el admin; sirve para mostrar cuánto te queda en cada
+                canal.
+              </p>
+            </div>
+          )}
         </section>
 
         <section className="card">

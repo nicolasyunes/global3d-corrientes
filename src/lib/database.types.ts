@@ -1478,6 +1478,10 @@ export type Database = {
           created_at: string
           updated_at: string
           updated_by: string | null
+          sell_web: boolean
+          sell_ml: boolean
+          sell_instagram: boolean
+          unit_cost: number | null
         }
         Insert: {
           id?: string
@@ -1491,6 +1495,10 @@ export type Database = {
           created_at?: string
           updated_at?: string
           updated_by?: string | null
+          sell_web?: boolean
+          sell_ml?: boolean
+          sell_instagram?: boolean
+          unit_cost?: number | null
         }
         Update: {
           id?: string
@@ -1504,6 +1512,10 @@ export type Database = {
           created_at?: string
           updated_at?: string
           updated_by?: string | null
+          sell_web?: boolean
+          sell_ml?: boolean
+          sell_instagram?: boolean
+          unit_cost?: number | null
         }
         Relationships: []
       }

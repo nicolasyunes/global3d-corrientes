@@ -65,6 +65,14 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Admin: `src/features/shipping/` = pantalla **Cotizar envío** (`/admin/envios`), con cajas o medidas a mano y copiar para WhatsApp. Las cajas y el CP de origen los edita el admin desde ahí. La caja de cada producto se elige en su ficha ("Tienda online").
 - PAQ.AR es otra API (alta de envíos, rótulos, seguimiento, con `agreement` + API-Key). Todavía no se usa.
 
+## MercadoLibre (`src/features/mercadolibre/`, ruta `/admin/mercadolibre`)
+
+- Lo publica y sincroniza el gestor (repo `global3d-gestor-ML`: director + subagentes y scripts en Python). El admin solo lo muestra: pestañas Despachos, Publicaciones y Precios. Tablas `ml_listings`, `ml_orders`, `ml_task_runs`, `price_rules`, `product_prices`, `gestor_config`; vista `v_product_prices` (web = `base_price`; efectivo y ML salen de `price_rules` o de un precio manual en `product_prices`).
+- Una publicación de ML por producto. Cada producto tiene tildes `sell_web` / `sell_ml` / `sell_instagram` y `unit_cost` (costo, solo admin) para el margen.
+- `price_rules.efectivo` es la única fuente del descuento de efectivo: un trigger lo copia a `shop_settings.descuento_efectivo` (lo que ve la tienda). La calculadora saca el precio de ML de la regla `ml`.
+- **ML no se modifica sin que el dueño lo apruebe.** La actualización automática (`gestor_config.ml_auto`, stock y precio) está apagada; la tarea del gestor solo informa diferencias. Excepción: marcar o desmarcar `sell_ml` en un producto se aplica siempre (edge function `ml-stock-sync`).
+- Ventas de ML: `ml_register_sale` las registra en el libro; lo vendido sin stock crea un pedido al taller (canal `mercadolibre`, ya cobrado). Alerta de stock bajo: `check_low_stock()` por pg_cron (9:00) crea avisos con `notices.source_ref`.
+
 ## Imagen a SVG (`src/features/tools/vectorize.ts`)
 
 - Usa `vtracer-wasm` (MIT): posteriza, luego `to_svg` en modo polygon (jerarquía cutout, `colorPrecision` 0). El modo spline de esta build está roto; `colorPrecision` 8 falla la librería.

@@ -84,6 +84,9 @@ export interface PriceRule {
   markup_pct: number
   fixed_add: number
   round_to: number
+  // Comisión de MercadoLibre (estimada; se confirma con la cuenta de ML).
+  fee_pct?: number
+  fee_fixed?: number
 }
 
 // Misma cuenta que la vista v_product_prices: recargo/descuento, monto fijo y
@@ -105,10 +108,12 @@ export function expectedMl(
   active: boolean,
   saleMode: string | null,
   leadDays: number | null,
+  sellMl = true,
 ): { stock: number; leadDays: number | null } {
   const real = Math.max(Number(stock ?? 0), 0)
   const lead = Number(leadDays ?? 0)
-  if (!active) return { stock: 0, leadDays: null }
+  // Con el tilde "vender en ML" apagado la publicación queda sin stock (ML la pausa).
+  if (!active || !sellMl) return { stock: 0, leadDays: null }
   if (saleMode === 'a_pedido')
     return { stock: STOCK_FABRICABLE, leadDays: lead || 5 }
   if (real > 0) return { stock: real, leadDays: null }
@@ -151,6 +156,8 @@ export interface ListingRow {
   priceWeb: number
   priceMl: number
   mlManual: boolean
+  sellMl: boolean
+  unitCost: number | null
   stock: number
   expected: { stock: number; leadDays: number | null }
   listing: (ListingLike & { permalink: string | null }) | null
@@ -180,4 +187,33 @@ export function listingDiffs(
   if (l.ml_stock != null && Number(l.ml_stock) !== expected.stock)
     d.push('stock')
   return d
+}
+
+export interface Margin {
+  amount: number // $ que queda después de comisión y costo
+  pct: number // % sobre el precio de venta
+}
+
+// Lo que te queda por una venta: precio menos comisión del canal menos costo.
+// Sin costo cargado no se puede calcular (null). Web y local no cobran comisión
+// acá; MercadoLibre sí (fee_pct + cargo fijo). El envío no está incluido.
+export function channelMargin(
+  price: number,
+  cost: number | null | undefined,
+  fee?: { fee_pct?: number; fee_fixed?: number },
+): Margin | null {
+  if (cost == null || !(price > 0)) return null
+  const net =
+    price -
+    price * (Number(fee?.fee_pct ?? 0) / 100) -
+    Number(fee?.fee_fixed ?? 0)
+  const amount = net - cost
+  return { amount, pct: (amount / price) * 100 }
+}
+
+// Semáforo del margen: perder plata, apenas ganar o estar bien.
+export function marginLevel(m: Margin | null): 'sin' | 'malo' | 'justo' | 'ok' {
+  if (!m) return 'sin'
+  if (m.amount <= 0) return 'malo'
+  return m.pct < 15 ? 'justo' : 'ok'
 }

@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useToast } from '@/components/useToast'
 import { useOperator } from '@/features/operators/operator-context'
 import { pesos } from '@/features/sales/sales'
-import { rulePrice, type PriceRule } from './ml'
+import {
+  channelMargin,
+  marginLevel,
+  rulePrice,
+  type Margin,
+  type PriceRule,
+} from './ml'
+import GestorSettings from './GestorSettings'
 import {
   deleteOverride,
   listOverrides,
@@ -17,6 +24,14 @@ import {
 const CHANNEL_LABELS: Record<PriceRule['channel'], string> = {
   ml: 'MercadoLibre',
   efectivo: 'Efectivo / transferencia',
+}
+
+function MarginCell({ m }: { m: Margin | null }) {
+  return (
+    <td className={`ml-margin ml-margin--${marginLevel(m)}`}>
+      {m ? `${pesos(Math.round(m.amount))} (${Math.round(m.pct)}%)` : '—'}
+    </td>
+  )
 }
 
 // Reglas de precio por canal (la web usa el precio base del producto) y
@@ -134,8 +149,8 @@ export default function PricesTab() {
           calculan desde ahí y se redondean hacia arriba.
         </p>
         <p className="muted ml-note">
-          El descuento por efectivo que ve el cliente en la tienda web se
-          configura aparte, en los ajustes de la tienda.
+          El % de efectivo es también el descuento que ve el cliente en la
+          tienda web: al guardarlo, la web se actualiza.
         </p>
         <div className="ml-rules">
           {draft.map((r) => (
@@ -154,6 +169,42 @@ export default function PricesTab() {
                   }
                 />
               </label>
+              {r.channel === 'ml' && (
+                <>
+                  <label>
+                    <span className="field-label">Comisión de ML (%)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      aria-label="Comisión de MercadoLibre (%)"
+                      value={r.fee_pct ?? 0}
+                      onChange={(e) =>
+                        setRule(r.channel, { fee_pct: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span className="field-label">
+                      Cargo fijo por venta ($)
+                    </span>
+                    <input
+                      className="input"
+                      type="number"
+                      step="50"
+                      min="0"
+                      aria-label="Cargo fijo de MercadoLibre ($)"
+                      value={r.fee_fixed ?? 0}
+                      onChange={(e) =>
+                        setRule(r.channel, {
+                          fee_fixed: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              )}
               <label>
                 <span className="field-label">Redondear a</span>
                 <select
@@ -186,10 +237,15 @@ export default function PricesTab() {
         ) : (
           <p className="muted">Solo el admin puede cambiar las reglas.</p>
         )}
+        <p className="muted ml-note">
+          La comisión de ML es una estimación para calcular tu margen: confirmá
+          el valor real en tu cuenta de MercadoLibre (varía según la categoría y
+          el tipo de publicación). El costo de envío no está incluido.
+        </p>
         {dirty && (
           <p className="muted ml-note">
-            Al guardar, MercadoLibre se actualiza en la próxima corrida de la
-            tarea diaria.
+            Guardar no modifica MercadoLibre: las diferencias de precio quedan a
+            la vista en Publicaciones para que las apruebes.
           </p>
         )}
       </div>
@@ -200,15 +256,19 @@ export default function PricesTab() {
           <thead>
             <tr>
               <th>Producto</th>
+              <th>Costo</th>
               <th>Web</th>
               <th>Efectivo</th>
               <th>ML</th>
+              <th>Te queda local</th>
+              <th>Te queda ML</th>
             </tr>
           </thead>
           <tbody>
             {preview.map((p) => (
               <tr key={p.product_id}>
                 <td>{p.name}</td>
+                <td>{p.unit_cost == null ? '—' : pesos(p.unit_cost)}</td>
                 <td>{pesos(p.price_web)}</td>
                 <td>
                   {pesos(p.price_efectivo)}
@@ -218,6 +278,14 @@ export default function PricesTab() {
                   {pesos(p.price_ml)}
                   {p.ml_manual ? ' *' : ''}
                 </td>
+                <MarginCell m={channelMargin(p.price_efectivo, p.unit_cost)} />
+                <MarginCell
+                  m={channelMargin(
+                    p.price_ml,
+                    p.unit_cost,
+                    draft.find((x) => x.channel === 'ml'),
+                  )}
+                />
               </tr>
             ))}
           </tbody>
@@ -301,6 +369,7 @@ export default function PricesTab() {
           </div>
         )}
       </div>
+      <GestorSettings isAdmin={isAdmin} notify={showToast} />
       {toast}
     </div>
   )

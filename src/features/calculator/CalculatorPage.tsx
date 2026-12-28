@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Icon from '@/components/Icon'
 import { useToast } from '@/components/useToast'
+import { listPriceRules } from '@/features/mercadolibre/ml.api'
+import type { PriceRule } from '@/features/mercadolibre/ml'
 import { useOperator } from '@/features/operators/operator-context'
 import {
   listProducts,
@@ -240,6 +242,19 @@ export default function CalculatorPage() {
   const profile = profiles.find((p) => p.id === profileId) ?? null
   const custom = settings.model === CUSTOM_PRINTER
   const mult = num(multiplier)
+  // Regla de precios de ML: una sola fuente (MercadoLibre → Precios).
+  const [mlRule, setMlRule] = useState<PriceRule | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    listPriceRules()
+      .then((rules) => {
+        if (!cancelled) setMlRule(rules.find((r) => r.channel === 'ml') ?? null)
+      })
+      .catch(() => undefined) // sin regla se usa el recargo de la ficha
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const result = useMemo(
     () =>
@@ -252,6 +267,7 @@ export default function CalculatorPage() {
           spareParts: num(settings.spare),
           errorPct: num(settings.errorPct),
           mlSurcharge: num(settings.ml),
+          mlRule,
         },
         {
           hours: num(piece.hours),
@@ -261,7 +277,7 @@ export default function CalculatorPage() {
         },
         mult,
       ),
-    [settings, piece, mult],
+    [settings, piece, mult, mlRule],
   )
   const money = (v: number) => formatAmount(v, settings.currency)
 
@@ -532,17 +548,28 @@ export default function CalculatorPage() {
                   onChange={(v) => setSetting('errorPct', v)}
                 />
               </Field>
-              <Field
-                id="c-ml"
-                label="Recargo MercadoLibre (factor)"
-                hint="Se suma al multiplicador. 0,8 ≈ comisión + IVA."
-              >
-                <NumInput
+              {mlRule ? (
+                <div className="calc-field">
+                  <p className="field-label">Precio en MercadoLibre</p>
+                  <p className="muted">
+                    Total {mlRule.markup_pct >= 0 ? '+' : '−'}
+                    {Math.abs(mlRule.markup_pct)}%, la misma regla de
+                    MercadoLibre → Precios.
+                  </p>
+                </div>
+              ) : (
+                <Field
                   id="c-ml"
-                  value={settings.ml}
-                  onChange={(v) => setSetting('ml', v)}
-                />
-              </Field>
+                  label="Recargo MercadoLibre (factor)"
+                  hint="Se suma al multiplicador. 0,8 ≈ comisión + IVA."
+                >
+                  <NumInput
+                    id="c-ml"
+                    value={settings.ml}
+                    onChange={(v) => setSetting('ml', v)}
+                  />
+                </Field>
+              )}
             </div>
           </section>
 
@@ -742,8 +769,9 @@ export default function CalculatorPage() {
               <p className="calc-total__label">Precio MercadoLibre</p>
               <p className="calc-ml__value num">{money(result.mercadoLibre)}</p>
               <p className="calc-ml__hint">
-                Margen {multiplierLabel(mult)} + recargo{' '}
-                {multiplierLabel(num(settings.ml))}
+                {mlRule
+                  ? `Total ${mlRule.markup_pct >= 0 ? '+' : '−'}${Math.abs(mlRule.markup_pct)}% (regla de MercadoLibre)`
+                  : `Margen ${multiplierLabel(mult)} + recargo ${multiplierLabel(num(settings.ml))}`}
               </p>
             </div>
 

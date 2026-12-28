@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '@/components/Icon'
+import { useToast } from '@/components/useToast'
+import { useOperator } from '@/features/operators/operator-context'
+import { parseMoney } from '@/features/orders/orderDraft'
 import { pesos } from '@/features/sales/sales'
 import {
+  channelMargin,
   expectedMl,
+  marginLevel,
   listingDiffs,
   listingState,
   LISTING_STATE_LABELS,
   matchesFilter,
   type ListingFilter as Filter,
   type ListingRow,
+  type PriceRule,
 } from './ml'
-import { listFamilies, listListings, listProductPrices } from './ml.api'
+import {
+  deleteOverride,
+  listFamilies,
+  listListings,
+  listPriceRules,
+  listProductPrices,
+  saveOverride,
+} from './ml.api'
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'todas', label: 'Todas' },
@@ -25,11 +38,43 @@ export default function ListingsTab() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [filter, setFilter] = useState<Filter>('todas')
   const [q, setQ] = useState('')
+  const { isAdmin } = useOperator()
+  const [toast, showToast] = useToast()
+  const [mlRule, setMlRule] = useState<PriceRule | null>(null)
+  const [editing, setEditing] = useState<{ id: string; value: string } | null>(
+    null,
+  )
+
+  // Precio propio de ML para un producto (lápiz): vacío vuelve a la regla.
+  async function savePrice(r: ListingRow) {
+    if (!editing) return
+    const raw = editing.value.trim()
+    const price = raw === '' ? null : parseMoney(raw)
+    if (raw !== '' && (price === null || !(price > 0))) {
+      showToast('Ingresá un precio mayor que 0, o dejalo vacío')
+      return
+    }
+    try {
+      if (price === null) await deleteOverride(r.productId, 'ml')
+      else await saveOverride(r.productId, 'ml', price)
+      setEditing(null)
+      showToast(price === null ? 'Vuelve a la regla' : 'Precio guardado')
+      load()
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'No se pudo guardar')
+    }
+  }
 
   const load = useCallback(() => {
     setStatus('loading')
-    Promise.all([listFamilies(), listListings(), listProductPrices()])
-      .then(([families, listings, prices]) => {
+    Promise.all([
+      listFamilies(),
+      listListings(),
+      listProductPrices(),
+      listPriceRules(),
+    ])
+      .then(([families, listings, prices, rules]) => {
+        setMlRule(rules.find((x) => x.channel === 'ml') ?? null)
         const byProduct = new Map(
           listings.filter((l) => l.product_id).map((l) => [l.product_id, l]),
         )
@@ -49,6 +94,7 @@ export default function ListingsTab() {
               p.active,
               f.sale_mode,
               f.lead_days,
+              p.sell_ml !== false,
             )
             const priceMl = pr?.price_ml ?? 0
             out.push({
@@ -58,6 +104,8 @@ export default function ListingsTab() {
               priceWeb: pr?.price_web ?? 0,
               priceMl,
               mlManual: pr?.ml_manual ?? false,
+              sellMl: p.sell_ml !== false,
+              unitCost: pr?.unit_cost ?? null,
               stock: Math.max(p.stock_quantity ?? 0, 0),
               expected,
               listing,
@@ -152,6 +200,11 @@ export default function ListingsTab() {
               {r.family !== r.name && (
                 <span className="muted ml-pub__family">{r.family}</span>
               )}
+              {!r.sellMl && (
+                <span className="ml-off">
+                  No se vende en ML (tilde apagado)
+                </span>
+              )}
             </div>
             <dl className="ml-pub__nums">
               <div>
@@ -161,7 +214,54 @@ export default function ListingsTab() {
               <div>
                 <dt>ML{r.mlManual ? ' (manual)' : ''}</dt>
                 <dd className="ml-price">
-                  {pesos(r.priceMl)}
+                  {editing?.id === r.productId ? (
+                    <span className="ml-edit">
+                      <input
+                        className="input num"
+                        inputMode="decimal"
+                        aria-label={`Precio en ML de ${r.name}`}
+                        placeholder="Automático"
+                        value={editing.value}
+                        onChange={(e) =>
+                          setEditing({ id: r.productId, value: e.target.value })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn btn--dark btn--sm"
+                        onClick={() => void savePrice(r)}
+                      >
+                        Guardar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setEditing(null)}
+                      >
+                        Cancelar
+                      </button>
+                    </span>
+                  ) : (
+                    <>
+                      {pesos(r.priceMl)}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="icon-btn ml-pencil"
+                          aria-label={`Cambiar el precio en ML de ${r.name}`}
+                          title="Precio propio en ML (vacío = regla)"
+                          onClick={() =>
+                            setEditing({
+                              id: r.productId,
+                              value: r.mlManual ? String(r.priceMl) : '',
+                            })
+                          }
+                        >
+                          <Icon name="edit" size={14} />
+                        </button>
+                      )}
+                    </>
+                  )}
                   {r.diffs.includes('precio') &&
                     r.listing?.ml_price != null && (
                       <span className="ml-diff">
@@ -184,6 +284,24 @@ export default function ListingsTab() {
                   )}
                 </dd>
               </div>
+              {(() => {
+                const m = channelMargin(
+                  r.priceMl,
+                  r.unitCost,
+                  mlRule ?? undefined,
+                )
+                const level = marginLevel(m)
+                return (
+                  <div>
+                    <dt>Te queda en ML</dt>
+                    <dd className={`ml-margin ml-margin--${level}`}>
+                      {m
+                        ? `${pesos(Math.round(m.amount))} (${Math.round(m.pct)}%)`
+                        : 'Cargá el costo'}
+                    </dd>
+                  </div>
+                )
+              })()}
             </dl>
             {r.listing?.permalink && (
               <a
@@ -200,10 +318,12 @@ export default function ListingsTab() {
       </ul>
       {status === 'ready' && counts.diferencias > 0 && (
         <p className="muted ml-note">
-          Las diferencias las corrige solo la tarea diaria del gestor (o
-          pedíselo al director: “corregí las diferencias”).
+          Estas diferencias solo se informan: MercadoLibre no se modifica hasta
+          que lo apruebes. Para corregirlas, pedíselo al director: “corregí las
+          diferencias”.
         </p>
       )}
+      {toast}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { rulePrice, type PriceRule } from '@/features/mercadolibre/ml'
 import { parseMoney } from '@/features/orders/orderDraft'
 
 // Same formulas as the Calculadora_3D_GLOBAL3D sheet (Erexit3D calculator):
@@ -20,7 +21,10 @@ export interface CostSettings {
   lifeHours: number
   spareParts: number // $ for the machine's life
   errorPct: number // 5 = 5 %
-  mlSurcharge: number // added to the multiplier for the ML price
+  mlSurcharge: number // added to the multiplier for the ML price (sin regla de ML)
+  // Regla de precios de MercadoLibre (MercadoLibre → Precios). Si viene, manda
+  // sobre mlSurcharge: precio ML = total + % de la regla, redondeado como la regla.
+  mlRule?: Pick<PriceRule, 'markup_pct' | 'fixed_add' | 'round_to'> | null
 }
 
 export interface PieceInput {
@@ -61,7 +65,9 @@ export function quote(
     cost,
     extras,
     total: cost * multiplier + extras,
-    mercadoLibre: cost * (multiplier + s.mlSurcharge) + extras,
+    mercadoLibre: s.mlRule
+      ? rulePrice(cost * multiplier + extras, s.mlRule as PriceRule)
+      : cost * (multiplier + s.mlSurcharge) + extras,
   }
 }
 
