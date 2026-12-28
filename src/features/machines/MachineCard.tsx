@@ -6,7 +6,14 @@ import FilamentPicker from '@/features/filaments/FilamentPicker'
 import { Dot } from '@/features/filaments/parts'
 import { publicImageUrl } from '@/features/orders/orderImages.api'
 import { TO_PAINT } from '@/features/production/pieces'
-import type { JobResult, Printer, PrintJobRow, StartJob } from './machines.api'
+import LiveStatus from './LiveStatus'
+import type {
+  JobResult,
+  LiveRow,
+  Printer,
+  PrintJobRow,
+  StartJob,
+} from './machines.api'
 import ManualJob from './ManualJob'
 import { whenText, type Option, type StockProduct } from './recommend'
 
@@ -96,6 +103,7 @@ function RunningJob({
 
 export default function MachineCard({
   printer,
+  live,
   job,
   options,
   products,
@@ -108,6 +116,7 @@ export default function MachineCard({
   onActive,
 }: {
   printer: Printer
+  live?: LiveRow
   job: PrintJobRow | undefined
   options: readonly Option[]
   products: readonly StockProduct[]
@@ -138,6 +147,8 @@ export default function MachineCard({
           {job ? 'Imprimiendo' : printer.active ? 'Libre' : 'Fuera de servicio'}
         </span>
       </header>
+
+      {live && <LiveStatus live={live} />}
 
       {job && (
         <RunningJob

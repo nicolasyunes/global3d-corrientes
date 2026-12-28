@@ -158,3 +158,12 @@
 .mq .page-head__main {
   flex-basis: 220px;
 }
+.mq-live {
+  margin: 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.mq-live[data-live='error'],
+.mq-live[data-live='offline'] {
+  color: var(--status-red);
+}

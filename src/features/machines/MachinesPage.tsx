@@ -10,10 +10,12 @@ import MachineCard, { type ColorInfo } from './MachineCard'
 import {
   finishJob,
   jobFilaments,
+  loadLive,
   loadMachines,
   startJob,
   updatePrinter,
   type JobResult,
+  type LiveRow,
   type MachinesData,
   type PrintJobRow,
   type StartJob,
@@ -31,6 +33,7 @@ import {
 import './machines.css'
 
 const REFRESH_MS = 60_000
+const LIVE_MS = 10_000
 const STOCK_SHOWN = 8
 const DONE_TEXT: Record<JobResult, string> = {
   ok: 'Listo: anotado como impreso',
@@ -45,6 +48,7 @@ export default function MachinesPage() {
   const [data, setData] = useState<MachinesData | null>(null)
   const [lines, setLines] = useState<FilamentLine[]>([])
   const [now, setNow] = useState(() => new Date())
+  const [live, setLive] = useState(() => new Map<string, LiveRow>())
   // null = decided by the clock
   const [chosenMode, setChosenMode] = useState<Mode | null>(null)
   const [busy, setBusy] = useState(false)
@@ -73,6 +77,16 @@ export default function MachinesPage() {
     const timer = setInterval(() => void refresh(), REFRESH_MS)
     return () => clearInterval(timer)
   }, [load])
+
+  useEffect(() => {
+    const refresh = () =>
+      loadLive()
+        .then(setLive)
+        .catch(() => {})
+    void refresh()
+    const timer = setInterval(() => void refresh(), LIVE_MS)
+    return () => clearInterval(timer)
+  }, [])
 
   const colors = useMemo(() => {
     const out = new Map<string, ColorInfo>()
@@ -263,6 +277,7 @@ export default function MachinesPage() {
               <MachineCard
                 key={p.id}
                 printer={p}
+                live={live.get(p.id)}
                 job={running.find((j) => j.printer_id === p.id)}
                 options={plan.get(p.id) ?? []}
                 products={data.products}

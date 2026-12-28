@@ -1,0 +1,38 @@
+[
+  {
+    "name": "P1S",
+    "type": "bambu",
+    "ip": "192.168.1.60",
+    "serial": "SERIAL",
+    "accessCode": "CODIGO"
+  },
+  {
+    "name": "P2S",
+    "type": "bambu",
+    "ip": "192.168.1.61",
+    "serial": "SERIAL",
+    "accessCode": "CODIGO"
+  },
+  { "name": "Snapmaker U1", "type": "klipper", "ip": "192.168.1.62" },
+  {
+    "name": "A1 · 1",
+    "type": "bambu",
+    "ip": "192.168.1.63",
+    "serial": "SERIAL",
+    "accessCode": "CODIGO"
+  },
+  {
+    "name": "A1 · 2",
+    "type": "bambu",
+    "ip": "192.168.1.64",
+    "serial": "SERIAL",
+    "accessCode": "CODIGO"
+  },
+  {
+    "name": "A1 · 3",
+    "type": "bambu",
+    "ip": "192.168.1.65",
+    "serial": "SERIAL",
+    "accessCode": "CODIGO"
+  }
+]

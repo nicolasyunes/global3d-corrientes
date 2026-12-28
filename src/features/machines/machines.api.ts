@@ -13,6 +13,8 @@ import { USAGE_DAYS, type StockProduct } from './recommend'
 type Tables = Database['public']['Tables']
 export type PrintJobRow = Tables['print_jobs']['Row']
 
+export type LiveRow = Tables['printer_status']['Row']
+
 export interface Printer {
   id: string
   name: string
@@ -149,6 +151,13 @@ export async function loadMachines(): Promise<MachinesData> {
       machines,
     ),
   }
+}
+
+// Live state sent by the workshop agent. Optional: without it, or before the
+// migration is applied, the page works as before.
+export async function loadLive(): Promise<Map<string, LiveRow>> {
+  const { data } = await supabase.from('printer_status').select('*')
+  return new Map((data ?? []).map((r) => [r.printer_id, r]))
 }
 
 export interface StartJob {

@@ -1845,6 +1845,33 @@ export type Database = {
           },
         ]
       }
+      printer_status: {
+        Row: {
+          file_name: string | null
+          printer_id: string
+          progress: number | null
+          remaining_seconds: number | null
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          file_name?: string | null
+          printer_id: string
+          progress?: number | null
+          remaining_seconds?: number | null
+          state: string
+          updated_at?: string
+        }
+        Update: {
+          file_name?: string | null
+          printer_id?: string
+          progress?: number | null
+          remaining_seconds?: number | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       printers: {
         Row: {
           id: string
