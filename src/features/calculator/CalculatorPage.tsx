@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Icon from '@/components/Icon'
 import { useToast } from '@/components/useToast'
 import { useOperator } from '@/features/operators/operator-context'
@@ -25,6 +25,12 @@ import {
   PRINTER_MODELS,
   quote,
 } from './calculator'
+import {
+  readSlicedFile,
+  SLICED_ACCEPT,
+  SlicedFileError,
+  UNREADABLE,
+} from '@/features/capacity/slicedFile'
 import './calculator.css'
 
 const PROFILE_KEY = 'g3d.calcProfile'
@@ -161,6 +167,50 @@ export default function CalculatorPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, showToast] = useToast()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const [over, setOver] = useState(false)
+  const [fileNote, setFileNote] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  // Only the last file picked may fill the form.
+  const lastRead = useRef(0)
+
+  async function loadFile(file: File | undefined) {
+    if (!file) return
+    const turn = ++lastRead.current
+    setFileNote(null)
+    setFileError(null)
+    setReading(true)
+    try {
+      const plates = await readSlicedFile(file)
+      if (turn !== lastRead.current) return
+      const total = Math.round(plates.reduce((n, p) => n + p.seconds, 0) / 60)
+      const grams = plates.reduce((n, p) => n + p.grams, 0)
+      setPiece((p) => ({
+        ...p,
+        hours: String(Math.floor(total / 60)),
+        minutes: String(total % 60),
+        grams: decimal(Math.round(grams * 10) / 10),
+      }))
+      const count = plates.length === 1 ? '1 placa' : `${plates.length} placas`
+      setFileNote(`${file.name}: ${count}`)
+    } catch (err) {
+      if (turn !== lastRead.current) return
+      // A failed file must not leave the previous one's numbers looking current.
+      setPiece((p) => ({ ...p, hours: '', minutes: '', grams: '' }))
+      setFileError(err instanceof SlicedFileError ? err.message : UNREADABLE)
+    } finally {
+      if (turn === lastRead.current) setReading(false)
+    }
+  }
+
+  function clearPiece() {
+    lastRead.current++
+    setReading(false)
+    setFileNote(null)
+    setFileError(null)
+    setPiece({ hours: '', minutes: '', grams: '', extras: '' })
+  }
 
   useEffect(() => {
     listCalcProfiles()
@@ -507,14 +557,50 @@ export default function CalculatorPage() {
                 <button
                   type="button"
                   className="btn btn--ghost btn--sm"
-                  onClick={() =>
-                    setPiece({ hours: '', minutes: '', grams: '', extras: '' })
-                  }
+                  onClick={clearPiece}
                 >
                   Limpiar
                 </button>
               )}
             </div>
+            <div
+              className={`calc-drop${over ? ' is-over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setOver(true)
+              }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setOver(false)
+                void loadFile(e.dataTransfer.files[0])
+              }}
+            >
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={reading}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Icon name="upload" size={16} />
+                {reading ? 'Leyendo…' : 'Archivo laminado'}
+              </button>
+              <span className="muted" role="status">
+                {fileNote ?? 'Soltá el 3MF o G-code: completa horas y gramos.'}
+              </span>
+              <input
+                ref={fileInput}
+                type="file"
+                hidden
+                aria-label="Archivo laminado"
+                accept={SLICED_ACCEPT}
+                onChange={(e) => {
+                  void loadFile(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </div>
+            {fileError && <p role="alert">{fileError}</p>}
             <div className="calc-grid">
               <Field id="c-h" label="Horas de impresión">
                 <NumInput

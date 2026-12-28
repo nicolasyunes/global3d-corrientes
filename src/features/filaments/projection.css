@@ -1,0 +1,249 @@
+/* Proyección de filamento según los pedidos. */
+
+.pj {
+  display: grid;
+  gap: 14px;
+}
+.pj ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pj a {
+  color: inherit;
+  font-weight: 800;
+}
+.pj-quiet {
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.pj-margin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--color-white);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.pj-margin input {
+  width: 3.5em;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  font: inherit;
+}
+.pj-list {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.pj-note {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid #f0d9b5;
+  border-radius: 12px;
+  background: #fff8ec;
+  font-size: 0.8125rem;
+}
+
+.pj-demands {
+  display: grid;
+  gap: 10px;
+}
+.pj-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--color-white);
+  overflow: hidden;
+}
+.pj-card[data-status='buy'] {
+  border-color: #e7b4a4;
+}
+.pj-card > summary {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.pj-card > summary span {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.pj-card > .pj-rows,
+.pj-add {
+  padding: 0 16px 12px;
+}
+.pj-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+.pj-add select {
+  min-height: 36px;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--color-white);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.pj-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--color-carbon);
+  cursor: pointer;
+}
+.pj-head:focus-visible,
+.pj-card > summary:focus-visible {
+  outline: 2px solid var(--color-orange);
+  outline-offset: -2px;
+}
+.pj .pj-dot {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.pj-name {
+  flex: 1;
+  min-width: 0;
+}
+.pj-sub {
+  display: block;
+}
+.pj-badge {
+  display: grid;
+  justify-items: end;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--track);
+  font-size: 0.78125rem;
+  font-weight: 800;
+  text-align: right;
+}
+.pj-badge small {
+  font-weight: 600;
+}
+.pj-card[data-status='buy'] .pj-badge {
+  background: #fbe9e4;
+  color: var(--st-hold-fg);
+}
+.pj-card[data-status='unknown'] .pj-badge,
+.pj-card[data-status='tight'] .pj-badge {
+  background: #fdf1de;
+  color: #b45309;
+}
+.pj-card[data-status='ok'] .pj-badge {
+  background: #e6f3ea;
+  color: #1f6b3f;
+}
+.pj-bar {
+  height: 6px;
+  margin: 0 16px 10px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.pj-bar span {
+  display: block;
+  height: 100%;
+  background: #1f6b3f;
+}
+.pj-card[data-status='buy'] .pj-bar span {
+  background: #c2541a;
+}
+
+.pj-body {
+  display: grid;
+  gap: 14px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.pj-body h3 {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.pj-similar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pj-rows li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-height: 40px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.84375rem;
+}
+.pj-rows li > span:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.pj-rows em {
+  margin-left: 6px;
+  font-size: 0.71875rem;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--text-3);
+}
+.pj-rows em.pj-urgent {
+  color: var(--st-hold-fg);
+}
+
+.pj-grams {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pj-grams input {
+  width: 6em;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font: inherit;
+  text-align: right;
+}
+.pj-grams input[aria-invalid='true'] {
+  border-color: #c0392b;
+}
+
+@media (max-width: 560px) {
+  .pj-head {
+    flex-wrap: wrap;
+  }
+  .pj-badge {
+    margin-left: 36px;
+    justify-items: start;
+    text-align: left;
+  }
+}

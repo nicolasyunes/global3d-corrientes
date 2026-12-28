@@ -78,4 +78,30 @@ describe('CalculatorPage', () => {
       updated_by: 'op-1',
     })
   })
+
+  it('completa horas y gramos desde un G-code', async () => {
+    render(<CalculatorPage />)
+    const text =
+      '; estimated printing time (normal mode) = 2h 30m 0s\n; filament used [g] = 40.25, 10\n'
+    const gcode = new File([text], 'vaso.gcode')
+    // jsdom's File has no text().
+    Object.defineProperty(gcode, 'text', { value: () => Promise.resolve(text) })
+    fireEvent.change(screen.getByLabelText('Archivo laminado'), {
+      target: { files: [gcode] },
+    })
+    await screen.findByText('vaso.gcode: 1 placa')
+    expect(screen.getByLabelText('Horas de impresión')).toHaveValue('2')
+    expect(screen.getByLabelText('Minutos adicionales')).toHaveValue('30')
+    expect(screen.getByLabelText('Gramos de filamento')).toHaveValue('50,3')
+  })
+
+  it('avisa si no puede leer el archivo', async () => {
+    render(<CalculatorPage />)
+    fireEvent.change(screen.getByLabelText('Archivo laminado'), {
+      target: { files: [new File(['nada'], 'roto.3mf')] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo leer este archivo.',
+    )
+  })
 })
