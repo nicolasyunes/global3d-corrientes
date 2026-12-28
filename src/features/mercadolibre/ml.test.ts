@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  channelMargin,
   expectedMl,
+  marginLevel,
   fabricateTotals,
   listingDiffs,
   listingState,
@@ -126,5 +128,39 @@ describe('listingState / listingDiffs', () => {
       'precio',
       'stock',
     ])
+  })
+})
+
+describe('tilde "vender en ML" y margen', () => {
+  it('con el tilde apagado no hay stock en ML, aunque haya stock real', () => {
+    expect(expectedMl(5, true, 'stock', 3, false)).toEqual({
+      stock: 0,
+      leadDays: null,
+    })
+    expect(expectedMl(5, true, 'stock', 3, true)).toEqual({
+      stock: 5,
+      leadDays: null,
+    })
+  })
+
+  it('margen = precio - comisión - cargo fijo - costo', () => {
+    const m = channelMargin(24000, 10000, { fee_pct: 13, fee_fixed: 0 })
+    expect(m?.amount).toBeCloseTo(10880)
+    expect(m?.pct).toBeCloseTo(45.33, 1)
+    expect(
+      channelMargin(1000, 600, { fee_pct: 13, fee_fixed: 500 })?.amount,
+    ).toBeCloseTo(-230)
+  })
+
+  it('sin costo o sin precio no hay margen', () => {
+    expect(channelMargin(24000, null)).toBeNull()
+    expect(channelMargin(0, 100)).toBeNull()
+  })
+
+  it('semáforo', () => {
+    expect(marginLevel(null)).toBe('sin')
+    expect(marginLevel({ amount: -5, pct: -1 })).toBe('malo')
+    expect(marginLevel({ amount: 100, pct: 8 })).toBe('justo')
+    expect(marginLevel({ amount: 1000, pct: 40 })).toBe('ok')
   })
 })

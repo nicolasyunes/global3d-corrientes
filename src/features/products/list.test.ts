@@ -15,6 +15,10 @@ function product(overrides: Partial<ProductRow>): ProductRow {
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     updated_by: null,
+    sell_web: true,
+    sell_ml: true,
+    sell_instagram: true,
+    unit_cost: null,
     ...overrides,
   }
 }

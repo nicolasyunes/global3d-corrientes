@@ -70,3 +70,28 @@ describe('labels', () => {
     expect(multiplierLabel(2.5)).toBe('×2,5')
   })
 })
+
+describe('quote con la regla de MercadoLibre', () => {
+  it('el precio ML es el total + % de la regla, redondeado hacia arriba', () => {
+    const q = quote(
+      {
+        ...sheet,
+        mlRule: { markup_pct: 20, fixed_add: 0, round_to: 100 },
+      },
+      { hours: 10, minutes: 0, grams: 400, extras: 4000 },
+      4,
+    )
+    // total 43168 × 1,20 = 51801,6 → 51900
+    expect(q.total).toBeCloseTo(43168)
+    expect(q.mercadoLibre).toBe(51900)
+  })
+
+  it('sin regla mantiene el recargo de la ficha', () => {
+    const q = quote(
+      { ...sheet, mlRule: null },
+      { hours: 10, minutes: 0, grams: 400, extras: 4000 },
+      4,
+    )
+    expect(q.mercadoLibre).toBeCloseTo(50761.6)
+  })
+})

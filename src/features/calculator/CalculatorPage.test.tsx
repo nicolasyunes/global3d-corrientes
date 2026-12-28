@@ -12,6 +12,9 @@ vi.mock('./calculator.api', () => ({
   createCalcProfile: vi.fn(),
   deleteCalcProfile: vi.fn(),
 }))
+vi.mock('@/features/mercadolibre/ml.api', () => ({
+  listPriceRules: vi.fn().mockResolvedValue([]),
+}))
 vi.mock('@/features/products/products.api', () => ({
   listProducts: vi.fn().mockResolvedValue([]),
   updateProduct: vi.fn(),

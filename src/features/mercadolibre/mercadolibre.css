@@ -299,3 +299,75 @@
     font-size: 0.8rem;
   }
 }
+
+/* Margen, canales y ajustes del gestor */
+.ml-off {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--status-amber-50);
+  color: var(--status-amber);
+}
+.ml-pencil {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.ml-edit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ml-edit .input {
+  width: 8.5rem;
+}
+.ml-margin--malo {
+  color: var(--status-red);
+  font-weight: 700;
+}
+.ml-margin--justo {
+  color: var(--status-amber);
+  font-weight: 700;
+}
+.ml-margin--ok {
+  color: var(--color-teal);
+  font-weight: 700;
+}
+.ml-margin--sin {
+  color: var(--color-carbon-muted);
+}
+.ml-settings {
+  display: grid;
+  gap: 14px;
+}
+.ml-settings fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-carbon-line);
+  border-radius: var(--radius-lg);
+}
+.ml-settings legend {
+  font-weight: 700;
+  padding: 0 4px;
+}
+.ml-settings p {
+  margin: 0;
+}
+.ml-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+}
+.ml-settings__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.ml-settings__row label {
+  display: grid;
+  gap: 4px;
+}
