@@ -65,6 +65,13 @@ Páginas: `index`, `llavero`, `vaso`, `letra-caja` (la principal). Usan manifold
 - Admin: `src/features/shipping/` = pantalla **Cotizar envío** (`/admin/envios`), con cajas o medidas a mano y copiar para WhatsApp. Las cajas y el CP de origen los edita el admin desde ahí. La caja de cada producto se elige en su ficha ("Tienda online").
 - PAQ.AR es otra API (alta de envíos, rótulos, seguimiento, con `agreement` + API-Key). Todavía no se usa.
 
+## Ventas por canal, precios en lote, etiquetas y catálogo de Meta
+
+- **Números → Por canal** (`src/features/stats/channels*.ts`): ventas, ticket, más vendidos y margen estimado por canal (usa `products.unit_cost` y la comisión de ML de `price_rules`).
+- **Precios en lote** (`/admin/productos/precios`, solo admin): +x % o ±$ sobre `base_price`, con vista previa, historial (`price_changes`) y deshacer. Las RPC `apply_price_change` / `revert_price_change` saltean los productos cuyo precio cambió mientras tanto.
+- **Etiquetas** (`/admin/productos/etiquetas`): precio del local y QR a `https://www.global3d.com.ar/p/<slug de la familia>`, en hoja A4 o rollo.
+- **Catálogo para Instagram y WhatsApp**: edge function `meta-feed` (CSV de Meta; lógica pura en `supabase/functions/meta-feed/feed.ts`). Se pide con `?k=<clave>` (`gestor_config.meta_feed`, la ve el admin en MercadoLibre → Instagram y WhatsApp); entran los productos activos con `sell_instagram`. Nunca usa `products.description` (son notas internas). Meta no se llama desde acá: Commerce Manager lee el feed una vez por día.
+
 ## Imagen a SVG (`src/features/tools/vectorize.ts`)
 
 - Usa `vtracer-wasm` (MIT): posteriza, luego `to_svg` en modo polygon (jerarquía cutout, `colorPrecision` 0). El modo spline de esta build está roto; `colorPrecision` 8 falla la librería.

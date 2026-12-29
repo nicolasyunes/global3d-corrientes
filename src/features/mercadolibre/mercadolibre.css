@@ -299,3 +299,10 @@
     font-size: 0.8rem;
   }
 }
+
+/* Catálogo para Instagram y WhatsApp */
+.ml-meta .card { display: grid; gap: 10px; }
+.ml-meta .card p { margin: 0; }
+.ml-meta__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-meta__row .input { flex: 1 1 18rem; min-width: 0; }
+.ml-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 8px; }

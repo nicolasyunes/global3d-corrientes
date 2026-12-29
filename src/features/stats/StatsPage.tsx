@@ -1,10 +1,12 @@
 import { useSearchParams } from 'react-router-dom'
 import CashTab from './CashTab'
+import ChannelsTab from './ChannelsTab'
 import SummaryTab from './SummaryTab'
 import './stats.css'
 
 const TABS = [
   { id: 'resumen', label: 'Resumen' },
+  { id: 'canales', label: 'Por canal' },
   { id: 'caja', label: 'Caja y filamento' },
 ] as const
 
@@ -14,7 +16,8 @@ type TabId = (typeof TABS)[number]['id']
 // switch, so each one starts again from its default period.
 export default function StatsPage() {
   const [params, setParams] = useSearchParams()
-  const tab: TabId = params.get('tab') === 'caja' ? 'caja' : 'resumen'
+  const raw = params.get('tab')
+  const tab: TabId = TABS.some((t) => t.id === raw) ? (raw as TabId) : 'resumen'
 
   return (
     <div className="st">
@@ -37,7 +40,9 @@ export default function StatsPage() {
           ))}
         </div>
       </header>
-      {tab === 'resumen' ? <SummaryTab /> : <CashTab />}
+      {tab === 'resumen' && <SummaryTab />}
+      {tab === 'canales' && <ChannelsTab />}
+      {tab === 'caja' && <CashTab />}
     </div>
   )
 }

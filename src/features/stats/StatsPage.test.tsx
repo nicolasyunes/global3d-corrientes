@@ -5,6 +5,7 @@ import StatsPage from './StatsPage'
 
 vi.mock('./SummaryTab', () => ({ default: () => <div>contenido del resumen</div> }))
 vi.mock('./CashTab', () => ({ default: () => <div>contenido de caja</div> }))
+vi.mock('./ChannelsTab', () => ({ default: () => <div>contenido por canal</div> }))
 
 function renderAt(search: string) {
   render(
@@ -25,6 +26,12 @@ describe('StatsPage', () => {
   it('?tab=caja abre Caja y filamento', () => {
     renderAt('?tab=caja')
     expect(screen.getByText('contenido de caja')).toBeInTheDocument()
+  })
+
+  it('?tab=canales abre Por canal', () => {
+    renderAt('?tab=canales')
+    expect(screen.getByText('contenido por canal')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Por canal' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('un tab desconocido cae en Resumen', () => {

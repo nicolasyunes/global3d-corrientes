@@ -77,11 +77,21 @@ export default function ProductsList() {
         </div>
         <div className="page-head__actions">
           {isAdmin && (
+            <Link to="/admin/productos/precios" className="btn btn--ghost">
+              <Icon name="edit" size={18} />
+              Precios en lote
+            </Link>
+          )}
+          {isAdmin && (
             <Link to="/admin/productos/movimientos" className="btn btn--ghost">
               <Icon name="list" size={18} />
               Movimientos
             </Link>
           )}
+          <Link to="/admin/productos/etiquetas" className="btn btn--ghost">
+            <Icon name="receipt" size={18} />
+            Etiquetas
+          </Link>
           <Link to="/admin/productos/nuevo" className="btn btn--primary">
             <Icon name="plus" size={18} />
             Nuevo producto

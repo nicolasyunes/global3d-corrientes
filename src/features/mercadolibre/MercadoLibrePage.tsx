@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DispatchTab from './DispatchTab'
 import ListingsTab from './ListingsTab'
@@ -6,10 +6,14 @@ import PricesTab from './PricesTab'
 import { latestRuns, type MlTaskRun } from './ml.api'
 import './mercadolibre.css'
 
+// Se carga solo al abrir la pestaña.
+const MetaCatalogTab = lazy(() => import('./MetaCatalogTab'))
+
 const TABS = [
   { id: 'despachos', label: 'Despachos' },
   { id: 'publicaciones', label: 'Publicaciones' },
   { id: 'precios', label: 'Precios' },
+  { id: 'catalogo', label: 'Instagram y WhatsApp' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -101,6 +105,11 @@ export default function MercadoLibrePage() {
       {tab === 'despachos' && <DispatchTab />}
       {tab === 'publicaciones' && <ListingsTab />}
       {tab === 'precios' && <PricesTab />}
+      {tab === 'catalogo' && (
+        <Suspense fallback={null}>
+          <MetaCatalogTab />
+        </Suspense>
+      )}
     </section>
   )
 }

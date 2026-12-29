@@ -52,3 +52,19 @@
   .st-grid { grid-template-columns: minmax(0, 1fr); }
   .st-share { grid-template-columns: minmax(5rem, 7rem) 1fr auto; }
 }
+
+/* Ventas por canal */
+.ch { display: grid; gap: 0.75rem; }
+.ch-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; margin: 0; }
+.ch-total strong { font-size: 1.4rem; }
+.ch-table-wrap { overflow-x: auto; }
+.ch-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ch-table th, .ch-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--color-divider); white-space: nowrap; }
+.ch-table th:not(:first-child), .ch-table td:not(:first-child) { text-align: right; }
+.ch-note { font-size: 0.8rem; margin: 0.5rem 0 0; }
+.ch-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; }
+.ch-top h2 { font-size: 1rem; margin: 0; }
+.ch-top ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
+.ch-top li { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.9rem; }
+.ch-top li span { min-width: 0; overflow-wrap: anywhere; }
+.ch-top li strong { white-space: nowrap; }

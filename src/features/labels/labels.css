@@ -1,0 +1,117 @@
+/* Etiquetas del local: pantalla (elegir) e impresión. */
+.lbl__opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.lbl__opts label {
+  display: grid;
+  gap: 4px;
+}
+.lbl__search {
+  flex: 1 1 14rem;
+}
+.lbl__pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.lbl__pick li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5rem;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+.lbl__pick-name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.lbl__sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3mm;
+  align-items: flex-start;
+}
+.lbl {
+  box-sizing: border-box;
+  width: var(--lbl-w);
+  height: var(--lbl-h);
+  padding: 1.5mm;
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+  background: #fff;
+  color: #000;
+  border: 1px dashed #bbb;
+  overflow: hidden;
+  break-inside: avoid;
+}
+.lbl__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+.lbl__name {
+  font-size: 2.6mm;
+  line-height: 1.15;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lbl__price {
+  font-size: 5.2mm;
+  line-height: 1;
+  font-weight: 800;
+}
+.lbl__web {
+  font-size: 1.9mm;
+  color: #333;
+}
+.lbl__qr {
+  height: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  max-width: 45%;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .lbl__sheet,
+  .lbl__sheet * {
+    visibility: visible;
+  }
+  .lbl__sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    gap: 2mm;
+  }
+  .lbl {
+    border: none;
+  }
+  .lbl__sheet--rollo {
+    display: block;
+    gap: 0;
+  }
+  .lbl__sheet--rollo .lbl {
+    break-after: page;
+    page-break-after: always;
+  }
+  .lbl-noprint {
+    display: none !important;
+  }
+}

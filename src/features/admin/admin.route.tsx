@@ -14,6 +14,7 @@ import OrderProduction from '@/features/orders/OrderProduction'
 import ProductForm from '@/features/products/ProductForm'
 import ProductsList from '@/features/products/ProductsList'
 import MovementsPage from '@/features/products/MovementsPage'
+import BulkPricesPage from '@/features/products/BulkPricesPage'
 import TodayPage from '@/features/production/TodayPage'
 import WeekPage from '@/features/production/WeekPage'
 import WorkshopPage from '@/features/production/WorkshopPage'
@@ -29,6 +30,8 @@ import AdminLayout from './AdminLayout'
 // The QR and vectorizer libraries are only needed on this page: keep them out
 // of the bundle every admin screen loads.
 const ToolsPage = lazy(() => import('@/features/tools/ToolsPage'))
+// El generador de QR pesa: las etiquetas se cargan aparte.
+const LabelsPage = lazy(() => import('@/features/labels/LabelsPage'))
 const MachinesPage = lazy(() => import('@/features/machines/MachinesPage'))
 const StatsPage = lazy(() => import('@/features/stats/StatsPage'))
 const ShippingPage = lazy(() => import('@/features/shipping/ShippingPage'))
@@ -137,6 +140,24 @@ export function Component() {
               <ProductsAccess>
                 <ProductForm />
               </ProductsAccess>
+            }
+          />
+          <Route
+            path="productos/etiquetas"
+            element={
+              <ProductsAccess>
+                <Suspense fallback={null}>
+                  <LabelsPage />
+                </Suspense>
+              </ProductsAccess>
+            }
+          />
+          <Route
+            path="productos/precios"
+            element={
+              <OperatorAdminOnly>
+                <BulkPricesPage />
+              </OperatorAdminOnly>
             }
           />
           <Route
